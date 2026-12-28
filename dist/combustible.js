@@ -4,7 +4,7 @@ import {arsenal,pesos} from './arsenal.js'
 import {tr} from './idioma.js'
 import {doble,glifo} from './leyendas.js'
 
-export const PRECIO_LITRO=4200 // ~$15.900 COP por galón en Bogotá
+export const PRECIO_LITRO=1000 // $1.000 COP por litro, equilibrado con la economía del juego
 export const MONTOS_TANQUEO=[10000,20000,30000,50000,70000,100000]
 const ESCALA_CONSUMO=16.5 // ~30% más duración de tanque manteniendo peso, motor y trancón
 const DISTANCIA_BOMBA=24
