@@ -101,7 +101,7 @@ assert.equal(esTableroModerno({sport:true}),false,'Ferrari debe usar aguja E/F a
 assert.equal(esTableroModerno({real:'logan2'}),false,'Logan debe usar aguja E/F analógica')
 assert.equal(esTableroModerno({real:'modely'}),true,'Tesla Model Y debe usar medidor digital %')
 assert.equal(esTableroModerno({real:'corollacross'}),true,'Corolla Cross debe usar medidor digital %')
-assert.deepEqual(MONTOS_TANQUEO,[10000,20000,30000,50000,70000,100000])
+assert.deepEqual(MONTOS_TANQUEO,[1000,5000,10000])
 const picanto={real:'picanto3',x:0,z:0,salud:100}
 const hilux={real:'hilux8',x:0,z:0,salud:100}
 const bus={real:'padron',x:0,z:0,salud:100}

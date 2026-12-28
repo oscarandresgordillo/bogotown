@@ -5,10 +5,10 @@ import {tr} from './idioma.js'
 import {doble,glifo} from './leyendas.js'
 
 export const PRECIO_LITRO=1000 // $1.000 COP por litro, equilibrado con la economía del juego
-export const MONTOS_TANQUEO=[10000,20000,30000,50000,70000,100000]
+export const MONTOS_TANQUEO=[1000,5000,10000]
 const ESCALA_CONSUMO=16.5 // ~30% más duración de tanque manteniendo peso, motor y trancón
-const DISTANCIA_BOMBA=3.8 // Centro a centro (~0.6–1.2 m del borde del surtidor)
-const DISTANCIA_FUGA=18
+const DISTANCIA_BOMBA=11.5 // Cubre todos los surtidores bajo la cubierta (islas 1, 2 y 3)
+const DISTANCIA_FUGA=22
 const COLOR_BOMBA=0xf59e0b
 
 // Estaciones de servicio reales modeladas en la ciudad (coordenadas exactas x, z en metros).
@@ -195,26 +195,29 @@ export function porcentajeCombustible(q){
  return Math.max(0,Math.min(100,(q.combustible/q.tanque)*100))
 }
 
-export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,autos,bloqueo,alPagar}){
+export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,autos,bloqueo,llamarGuiado,despedirGuiado,alPagar}){
  // Estilos del indicador de combustible (analógico E/F con aguja y digital % limpio),
  // del botón contextual de gasolinera y del panel de tanqueo.
  const estilo=document.createElement('style')
- estilo.textContent=`#tanqueHud{display:inline-flex;align-items:center;gap:7px;margin-top:4px;padding:4px 9px;border-radius:12px;
-  background:#0d181ee0;border:1px solid #ffffff30;font-size:12px;font-weight:700;letter-spacing:0;line-height:1;
-  color:#f1f5f9;font-variant-numeric:tabular-nums;pointer-events:none;vertical-align:middle;text-shadow:none}
+ estilo.textContent=`#tanqueHud{display:inline-flex;align-items:center;gap:7px;margin-top:4px;padding:5px 10px;border-radius:12px;
+  background:#0d181ee6;border:1px solid #ffffff30;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:500;
+  letter-spacing:0;line-height:1;color:#f1f5f9;font-variant-numeric:tabular-nums;pointer-events:none;vertical-align:middle;text-shadow:none}
   #tanqueHud[hidden]{display:none}
   #tanqueHud.bajo{border-color:#fbbf2488}
   #tanqueHud.critico{border-color:#ef4444aa;animation:gasParpadeo .9s ease-in-out infinite}
-  #tanqueHud .analog{display:inline-flex;align-items:center}
-  #tanqueHud .analog svg{width:104px;height:54px;display:block;overflow:visible}
-  #tanqueHud .analog .aguja{transform-origin:52px 46px;transition:transform .22s ease-out}
+  #tanqueHud .analog{display:inline-flex;align-items:flex-end;gap:5px}
+  #tanqueHud .analog .ef{font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:500;line-height:1;letter-spacing:0;text-shadow:none;padding-bottom:1px}
+  #tanqueHud .analog .ef-e{color:#f87171}
+  #tanqueHud .analog .ef-f{color:#f8fafc}
+  #tanqueHud .analog svg{width:76px;height:44px;display:block;overflow:visible}
+  #tanqueHud .analog .aguja{transform-origin:38px 39px;transition:transform .22s ease-out}
   #tanqueHud .digital{display:inline-flex;align-items:center;gap:6px}
   #tanqueHud .digital svg{width:16px;height:16px;flex:0 0 16px;fill:var(--gas-color,#22c55e)}
   #tanqueHud .digital .barra{width:54px;height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}
   #tanqueHud .digital .barra i{display:block;height:100%;border-radius:4px;background:var(--gas-color,#22c55e);transition:width .2s}
-  #tanqueHud .digital .pct{min-width:36px;text-align:right;font-size:13px;font-weight:800;letter-spacing:0;color:#f8fafc}
+  #tanqueHud .digital .pct{min-width:36px;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:600;letter-spacing:0;text-shadow:none;color:#f8fafc}
   #tanqueHud.moderno .analog,#tanqueHud:not(.moderno) .digital{display:none}
-  #tanqueHud .motorOff{font-size:11px;font-weight:800;padding:3px 6px;border-radius:6px;background:#ef444444;color:#fecaca;letter-spacing:.06em}
+  #tanqueHud .motorOff{font-size:11px;font-weight:700;padding:3px 6px;border-radius:6px;background:#ef444444;color:#fecaca;letter-spacing:.05em;text-shadow:none}
   @keyframes gasParpadeo{0%,100%{opacity:1}50%{opacity:.55}}
   #btnTanquear{position:absolute;left:50%;bottom:calc(var(--bot) + 106px);transform:translateX(-50%);z-index:13;
    display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:#f59e0b;color:#1a1002;
@@ -272,17 +275,17 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   tanqueEl.hidden=true
   tanqueEl.innerHTML=`
    <span class="analog" aria-label="Combustible">
-    <svg viewBox="0 0 104 54" aria-hidden="true">
-     <path d="M 22 46 A 30 30 0 0 1 82 46" fill="none" stroke="#ffffff33" stroke-width="4" stroke-linecap="round"/>
-     <path d="M 22 46 A 30 30 0 0 1 30.8 24.8" fill="none" stroke="#ef4444" stroke-width="4.2" stroke-linecap="round"/>
-     <line x1="52" y1="13" x2="52" y2="19" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/>
-     <line x1="30.8" y1="24.8" x2="34.5" y2="28.5" stroke="#fca5a5" stroke-width="1.6" stroke-linecap="round"/>
-     <line x1="73.2" y1="24.8" x2="69.5" y2="28.5" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round"/>
-     <text x="6" y="49" font-family="system-ui,-apple-system,Arial,sans-serif" font-weight="800" font-size="13" fill="#f87171">E</text>
-     <text x="89" y="49" font-family="system-ui,-apple-system,Arial,sans-serif" font-weight="800" font-size="13" fill="#f8fafc">F</text>
-     <path d="M47 25h8v10h-8zm1.6 1.6v3.2h4.8v-3.2zm6.4 1.6h2v5.4a1.1 1.1 0 0 0 2.2 0v-4.2l-1.5-1.5.9-.9 2 2v4.6a2.3 2.3 0 0 1-4.6 0v-4h-1z" fill="#cbd5e1" opacity=".88"/>
-     <g class="aguja"><line x1="52" y1="46" x2="52" y2="18" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/><circle cx="52" cy="46" r="4" fill="#f8fafc"/></g>
+    <span class="ef ef-e">E</span>
+    <svg viewBox="0 0 76 44" aria-hidden="true">
+     <path d="M 8 39 A 30 30 0 0 1 68 39" fill="none" stroke="#ffffff33" stroke-width="3.6" stroke-linecap="round"/>
+     <path d="M 8 39 A 30 30 0 0 1 16.8 17.8" fill="none" stroke="#ef4444" stroke-width="3.8" stroke-linecap="round"/>
+     <line x1="38" y1="6.5" x2="38" y2="12" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round"/>
+     <line x1="16.8" y1="17.8" x2="20.4" y2="21.4" stroke="#fca5a5" stroke-width="1.5" stroke-linecap="round"/>
+     <line x1="59.2" y1="17.8" x2="55.6" y2="21.4" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round"/>
+     <path d="M33.5 19h7v9h-7zm1.4 1.4v2.8h4.2v-2.8zm5.6 1.4h1.8v4.8a1 1 0 0 0 2 0v-3.7l-1.3-1.3.8-.8 1.8 1.8v4a2 2 0 0 1-4 0v-3.5h-1.1z" fill="#cbd5e1" opacity=".88"/>
+     <g class="aguja"><line x1="38" y1="39" x2="38" y2="12" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/><circle cx="38" cy="39" r="3.6" fill="#f8fafc"/></g>
     </svg>
+    <span class="ef ef-f">F</span>
    </span>
    <span class="digital">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a1 1 0 0 1-1-1V5.4l1.3-1.3-1.4-1.4-3.2 3.2V19H5V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4h1a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-6l-2.3-2.3 1.4-1.4L22.4 8.6A2 2 0 0 1 23 10v6a3.5 3.5 0 0 1-7 0v-5h-1v8h2v2H3v-2h2V5h8v4a3 3 0 0 0 3 3h2ZM7 7v4h4V7H7Z"/></svg>
@@ -317,13 +320,18 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  }
 
  // Isleros 3D en cada gasolinera usando el sistema existente de personajes.js.
- const isleros=gente?GASOLINERAS.map(d=>Object.assign(gente.crear({
-  ...d,modelo:0,color:COLOR_BOMBA,etiqueta:tr('Tanquear vehículo'),
-  alHablar(){abrir(this)}
- }),{bombaX:d.x,bombaZ:d.z,ux:d.ux,uz:d.uz,mediaL:d.mediaL})):[]
+ const isleros=gente?GASOLINERAS.map(d=>{
+  const est=gente.crear({
+   ...d,modelo:0,color:COLOR_BOMBA,etiqueta:tr('Tanquear vehículo'),
+   activo(){return !this.ocultoPorServicio},
+   alHablar(){abrir(this)}
+  })
+  return Object.assign(est,{bombaX:d.x,bombaZ:d.z,ux:d.ux,uz:d.uz,mediaL:d.mediaL,ocultoPorServicio:false})
+ }):[]
 
  let estacionActual=null
  let llenando=null
+ let regresando=null // {estacion, q, tiempo}
  let deuda=null
  let avisoBajo=false,avisoVacio=false
 
@@ -397,6 +405,31 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   return true
  }
 
+ function moverCaminando(q,tx,tz,dt,vel=1.15){
+  const dx=tx-q.x,dz=tz-q.z,dist=Math.hypot(dx,dz)
+  if(dist<=.26){q.espera=true;return true}
+  q.espera=false
+  const ang0=Math.atan2(dx,dz),paso=Math.min(dist,vel*dt)
+  for(const delta of [0,.55,-.55,1.05,-1.05,1.55,-1.55]){
+   const a=ang0+delta,nx=q.x+Math.sin(a)*paso,nz=q.z+Math.cos(a)*paso
+   if(!bloqueo||!bloqueo(nx,nz,.32)){
+    q.x=nx;q.z=nz;q.rumbo=a
+    return false
+   }
+  }
+  q.espera=true
+  return dist<1.4
+ }
+
+ function iniciarRetorno(est,qCam){
+  if(!qCam)return
+  if(regresando?.q&&regresando.q!==qCam){
+   despedirGuiado?.(regresando.q)
+   if(regresando.estacion)regresando.estacion.ocultoPorServicio=false
+  }
+  regresando={estacion:est,q:qCam,tiempo:0}
+ }
+
  function iniciarLlenado(c,monto){
   const spec=asegurarCombustible(c)
   if(!spec||spec.exento)return false
@@ -411,16 +444,32 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   }
   const litros=monto==='full'?faltan:Math.min(faltan,monto/PRECIO_LITRO)
   const costo=Math.round(litros*PRECIO_LITRO)
+  if(regresando){
+   despedirGuiado?.(regresando.q)
+   if(regresando.estacion)regresando.estacion.ocultoPorServicio=false
+   regresando=null
+  }
+  let qCam=null
+  if(llamarGuiado&&estacionActual){
+   estacionActual.ocultoPorServicio=true
+   qCam=llamarGuiado({
+    x:estacionActual.x,z:estacionActual.z,
+    rumbo:Math.atan2(c.x-estacionActual.x,c.z-estacionActual.z),
+    suelo:0
+   })
+   qCam.vel=1.15
+  }
   llenando={
    estacion:estacionActual,
    auto:c,
+   qCam,
    litrosObjetivo:litros,
    litrosCargados:0,
    costoObjetivo:costo,
    costoActual:0,
    sonoroT:0,
-   faseAnim:0,
-   enTapa:false
+   enTapa:!qCam,
+   tiempoCam:0
   }
   pintarPanel()
   return true
@@ -639,25 +688,17 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
    }else btnTanquearEl.hidden=true
   }
 
-  // 3. Caminata pausada del islero hacia la tapa trasera del tanque y llenado progresivo más lento
+  // 3. Caminata real del islero (moviendo pies y rodeando muros) hacia la tapa trasera y llenado pausado
   if(llenando){
-   const {estacion,auto}=llenando
-   if(estacion?.g){
+   const {estacion,auto,qCam}=llenando
+   if(qCam){
+    llenando.tiempoCam+=dt
     const tapa=puntoTapa(auto,estacion)
-    const dx=tapa.x-estacion.g.position.x,dz=tapa.z-estacion.g.position.z
-    const dist=Math.hypot(dx,dz)
-    if(dist>.22){
-     const pasoCam=Math.min(dist,1.15*dt) // caminata natural ~1.15 m/s
-     estacion.g.position.x+=(dx/dist)*pasoCam
-     estacion.g.position.z+=(dz/dist)*pasoCam
-     estacion.g.rotation.y=Math.atan2(dx,dz)
-     estacion.g.rotation.x=0
-     llenando.enTapa=dist<.55
-    }else{
+    const llego=moverCaminando(qCam,tapa.x,tapa.z,dt,1.15)
+    if(llego||llenando.tiempoCam>5.5){
      llenando.enTapa=true
-     llenando.faseAnim+=dt*2.1
-     estacion.g.rotation.y=Math.atan2(auto.x-estacion.g.position.x,auto.z-estacion.g.position.z)+Math.sin(llenando.faseAnim)*.08
-     estacion.g.rotation.x=0
+     qCam.espera=true
+     qCam.rumbo=Math.atan2(auto.x-qCam.x,auto.z-qCam.z)
     }
    }else llenando.enTapa=true
 
@@ -676,19 +717,31 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
    if(!panelEl?.hidden)pintarPanel()
    if(llenando.litrosCargados>=llenando.litrosObjetivo-.01){
     ruidos?.repostar?.(true)
-    if(estacion?.g)estacion.g.rotation.x=0
     deuda={estacion,auto,monto:llenando.costoObjetivo,litros:llenando.litrosObjetivo}
+    const cam=llenando.qCam
     llenando=null
+    iniciarRetorno(estacion,cam)
     // Cerrar el modal bloqueante y mostrar barra flotante de cobro para que el jugador pueda pagar o arrancar y escaparse.
     cerrar()
     pintarCobro()
    }
   }
 
+  // 3b. Regreso caminando del islero a su puesto en la estación
+  if(regresando){
+   regresando.tiempo+=dt
+   const {estacion,q:qCam}=regresando
+   const llego=moverCaminando(qCam,estacion.x,estacion.z,dt,1.15)
+   if(llego||regresando.tiempo>9){
+    despedirGuiado?.(qCam)
+    estacion.ocultoPorServicio=false
+    regresando=null
+   }
+  }
+
   // 4. Control de fuga sin pagar: si se aleja con deuda pendiente, suben 2 estrellas de policía.
   if(deuda){
-   const bx=deuda.estacion.bombaX??deuda.estacion.x,bz=deuda.estacion.bombaZ??deuda.estacion.z
-   const d=Math.hypot(p.x-bx,p.z-bz)
+   const d=distanciaAIsla(deuda.estacion,p.x,p.z)
    if(d>DISTANCIA_FUGA){
     deuda=null
     pintarCobro()
