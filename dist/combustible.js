@@ -27,68 +27,64 @@ const ZONAS={
 }
 const PERSONAL=['obrero01','hombre04','hombre12','hombre17','hombre05','hombre03','hombre20']
 const BASE_GASOLINERAS=[
- // Carrera 7 (incluye Primax Cra. 7 con Cl. 85 junto a Bodytech y Texaco Cl. 69)
- ['Primax','carrera7',1165,909.8],
- ['Texaco','Calle 69 · Cra. 7',873.5,2688.2],
- ['Biomax','carrera7-norte',1100.8,-3156.5],
- ['Texaco','carrera7-norte',1261.8,-3371.7],
- ['Texaco','carrera7-norte',238,-6434],
- ['Primax','carrera7-norte',151.2,-6541.1],
- ['Terpel','carrera7-norte',66.3,-6749.8],
- ['Primax','carrera7-norte',-161.7,-7657.1],
- ['Biomax','carrera7-norte',-567.5,-8325.2],
- ['Texaco','carrera7-norte',-1383.7,-9354.7],
- ['Terpel','carrera7-norte',-2093.6,-10188.5],
- // Carrera 15 y Carrera 9
- ['Terpel','carrera15-norte',-56.2,-1401.7],
- ['Primax','carrera15-norte',32.4,-1898.1],
- ['Biomax','carrera9',286.5,-1418.2],
- ['Primax','carrera9',815.5,-3268.4],
- ['Primax','carrera9',-206.3,-5236],
- ['Primax','carrera9',-941.9,-6931.8],
- ['Texaco','carrera9',-1385,-7850.1],
- ['Primax','carrera9',-2317.9,-9580.6],
- // Autopista Norte
- ['Terpel','autopista-norte-sur',-909,-427.5],
- ['Petrobras','autopista-sur-norte',-1042.8,-1283.6],
- ['Primax','autopista-sur-norte',-1372.9,-2313.2],
- ['Terpel','autopista-norte-sur',-1656.2,-2774.3],
- ['Petrobras','autopista-norte-sur',-1765.1,-3120.5],
- ['Biomax','autopista-norte-sur',-2022.1,-3900.3],
- ['Primax','autopista-sur-norte',-2234.3,-5002],
- ['Primax','autopista-sur-norte',-2221.3,-5073.4],
- ['Primax','autopista-norte-sur',-3126.3,-7154.7],
- ['Petrobras','autopista-sur-norte',-2933.1,-7170.9],
- ['Primax','autopista-norte-sur',-3082.4,-7200.1],
- ['Primax','autopista-sur-norte',-3363.3,-8458.7],
- ['Primax','autopista-sur-norte',-3770.8,-9827],
- ['Texaco','autopista-norte-sur',-4887.8,-12773.4],
- ['Terpel','autopista-sur-norte',-5415.3,-14894.9],
- // Calles 100, 116, 63, 26, 13 y Av. 68
- ['Primax','calle100',-2525.9,-105.3],
- ['Texaco','calle116',-304.4,-2296],
- ['Petrobras','calle116',-3528.2,-945.2],
- ['Texaco','Calle 63 · Cra. 24',-636.2,3625.9],
- ['Texaco','calle26-centro',-503.8,6286.3],
- ['Primax','calle26-centro',-111.2,6407.1],
- ['Texaco','calle26-norte',-4956.3,4153.4],
- ['Primax','calle26-norte',-5555.5,3799.6],
- ['Primax','calle26-norte',-7776.8,2793],
- ['Primax','Calle 13 · Cra. 58',-3399,7458],
- ['Texaco','carrera68',-2728.7,85.1],
- ['Texaco','carrera68',-3256.9,1708.4],
- ['Terpel','carrera68',-3386,2124.9],
- ['Terpel','carrera68',-4365.2,6781.8],
- ['Petrobras','carrera68',-4393.5,6942],
- // Sur de la ciudad (almacenesSurDatos.js)
- ['Terpel','Avenida Caracas Sur',-720.6,7682],
- ['Petrobras','Autopista Sur',-5815.8,12940.5],
- ['Terpel','Avenida Boyacá Sur',-7217.8,13748.6],
- ['Terpel','Bosa · Sur',-11463.1,11800]
+ // [marca, zona, x, z, ux, uz, mediaLongitudFilaSurtidores]
+ ['Primax','carrera7',1165,909.8,0.052,-0.999,9.5],
+ ['Texaco','Calle 69 · Cra. 7',873.5,2688.2,0.05,-0.999,11.5],
+ ['Biomax','carrera7-norte',1100.8,-3156.5,0.438,-0.899,6],
+ ['Texaco','carrera7-norte',1261.8,-3371.7,0.016,1,14],
+ ['Texaco','carrera7-norte',238,-6434,0.255,0.967,14],
+ ['Primax','carrera7-norte',151.2,-6541.1,-0.991,0.134,8.3],
+ ['Terpel','carrera7-norte',66.3,-6749.8,-0.978,0.21,12.9],
+ ['Primax','carrera7-norte',-161.7,-7657.1,0.959,-0.282,12.3],
+ ['Biomax','carrera7-norte',-567.5,-8325.2,-0.919,0.393,14],
+ ['Texaco','carrera7-norte',-1383.7,-9354.7,0.652,-0.759,4.7],
+ ['Terpel','carrera7-norte',-2093.6,-10188.5,0.411,0.912,4.1],
+ ['Terpel','carrera15-norte',-56.2,-1401.7,-0.014,-1,6.8],
+ ['Primax','carrera15-norte',32.4,-1898.1,-0.013,1,7.4],
+ ['Biomax','carrera9',286.5,-1418.2,0.295,-0.956,11.1],
+ ['Primax','carrera9',815.5,-3268.4,0.91,-0.414,6.2],
+ ['Primax','carrera9',-206.3,-5236,-0.998,0.067,8.6],
+ ['Primax','carrera9',-941.9,-6931.8,0.208,0.978,8.2],
+ ['Texaco','carrera9',-1385,-7850.1,0.407,0.914,7],
+ ['Primax','carrera9',-2317.9,-9580.6,-0.905,0.426,14],
+ ['Terpel','autopista-norte-sur',-909,-427.5,-0.953,0.303,7.6],
+ ['Petrobras','autopista-sur-norte',-1042.8,-1283.6,0.95,-0.313,14],
+ ['Primax','autopista-sur-norte',-1372.9,-2313.2,0.952,-0.305,12.9],
+ ['Terpel','autopista-norte-sur',-1656.2,-2774.3,-0.961,0.276,7.3],
+ ['Petrobras','autopista-norte-sur',-1765.1,-3120.5,-0.29,-0.957,13.1],
+ ['Biomax','autopista-norte-sur',-2022.1,-3900.3,-0.933,0.361,8.8],
+ ['Primax','autopista-sur-norte',-2234.3,-5002,0.907,-0.42,9.8],
+ ['Primax','autopista-sur-norte',-2221.3,-5073.4,0.919,-0.394,13.8],
+ ['Primax','autopista-norte-sur',-3126.3,-7154.7,-0.315,-0.949,14],
+ ['Petrobras','autopista-sur-norte',-2933.1,-7170.9,0.962,-0.272,6.7],
+ ['Primax','autopista-norte-sur',-3082.4,-7200.1,-0.95,0.313,9.7],
+ ['Primax','autopista-sur-norte',-3363.3,-8458.7,0.293,0.956,14],
+ ['Primax','autopista-sur-norte',-3770.8,-9827,0.942,-0.335,14],
+ ['Texaco','autopista-norte-sur',-4887.8,-12773.4,-0.953,0.304,9.1],
+ ['Terpel','autopista-sur-norte',-5415.3,-14894.9,0.323,0.946,11.5],
+ ['Primax','calle100',-2525.9,-105.3,-0.58,0.815,8.1],
+ ['Texaco','calle116',-304.4,-2296,0.124,0.992,5.6],
+ ['Petrobras','calle116',-3528.2,-945.2,0.979,-0.202,7.5],
+ ['Texaco','Calle 63 · Cra. 24',-636.2,3625.9,0.288,0.958,12],
+ ['Texaco','calle26-centro',-503.8,6286.3,-0.488,0.873,14],
+ ['Primax','calle26-centro',-111.2,6407.1,0.461,-0.888,7],
+ ['Texaco','calle26-norte',-4956.3,4153.4,0.504,-0.864,11.1],
+ ['Primax','calle26-norte',-5555.5,3799.6,0.937,-0.349,4.6],
+ ['Primax','calle26-norte',-7776.8,2793,0.168,-0.986,10.3],
+ ['Primax','Calle 13 · Cra. 58',-3399,7458,0.967,0.255,6],
+ ['Texaco','carrera68',-2728.7,85.1,0.417,-0.909,14],
+ ['Texaco','carrera68',-3256.9,1708.4,0.999,0.046,14],
+ ['Terpel','carrera68',-3386,2124.9,0.501,-0.865,6.3],
+ ['Terpel','carrera68',-4365.2,6781.8,-0.982,-0.188,14],
+ ['Petrobras','carrera68',-4393.5,6942,-0.941,-0.339,14],
+ ['Terpel','Avenida Caracas Sur',-720.6,7682,-0.22,0.975,10],
+ ['Petrobras','Autopista Sur',-5815.8,12940.5,0.07,0.997,7],
+ ['Terpel','Avenida Boyacá Sur',-7217.8,13748.6,0.46,-0.888,6],
+ ['Terpel','Bosa · Sur',-11463.1,11800,0.68,0.73,7]
 ]
-export const GASOLINERAS=BASE_GASOLINERAS.map(([marca,zona,x,z],i)=>({
+export const GASOLINERAS=BASE_GASOLINERAS.map(([marca,zona,x,z,ux=1,uz=0,mediaL=7],i)=>({
  nombre:`${marca} ${ZONAS[zona]||zona}`,
- marca,x,z,
+ marca,x,z,ux,uz,mediaL,
  persona:PERSONAL[i%PERSONAL.length]
 }))
 
@@ -322,7 +318,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  const isleros=gente?GASOLINERAS.map(d=>Object.assign(gente.crear({
   ...d,modelo:0,color:COLOR_BOMBA,etiqueta:tr('Tanquear vehículo'),
   alHablar(){abrir(this)}
- }),{bombaX:d.x,bombaZ:d.z})):[]
+ }),{bombaX:d.x,bombaZ:d.z,ux:d.ux,uz:d.uz,mediaL:d.mediaL})):[]
 
  let estacionActual=null
  let llenando=null
@@ -334,19 +330,28 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   e:cerrar,
   raton:true,
   enAuto:true,
-  alcance:DISTANCIA_BOMBA+3,
+  alcance:22,
   cerrar(){if(panelEl)panelEl.hidden=true;estacionActual=null}
  }
 
  const radioBomba=c=>DISTANCIA_BOMBA+(c?.bus||c?.tm?1.6:0)
+
+ // Distancia desde (x,z) al punto más cercano de la fila completa de surtidores de la estación.
+ function distanciaAIsla(est,x,z){
+  const bx=est.bombaX??est.x,bz=est.bombaZ??est.z
+  const dx=x-bx,dz=z-bz
+  const ux=est.ux??1,uz=est.uz??0,ml=est.mediaL??6
+  const proy=Math.max(-ml,Math.min(ml,dx*ux+dz*uz))
+  const cx=bx+proy*ux,cz=bz+proy*uz
+  return Math.hypot(x-cx,z-cz)
+ }
 
  function autoEnBomba(est){
   const c=p.seat||p.ultimoAuto
   if(!c)return null
   const spec=asegurarCombustible(c)
   if(!spec||spec.exento)return null
-  const bx=est.bombaX??est.x,bz=est.bombaZ??est.z
-  if(Math.hypot(c.x-bx,c.z-bz)>radioBomba(c))return null
+  if(distanciaAIsla(est,c.x,c.z)>radioBomba(c))return null
   return c
  }
 
@@ -589,8 +594,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  function estacionCercana(){
   const maxD=radioBomba(p.seat)
   for(const q of isleros){
-   const bx=q.bombaX??q.x,bz=q.bombaZ??q.z
-   const d=Math.hypot(bx-p.x,bz-p.z)
+   const d=distanciaAIsla(q,p.x,p.z)
    if(d<55&&!q.despejado)despejarIslero(q)
    if(d<maxD)return q
   }
