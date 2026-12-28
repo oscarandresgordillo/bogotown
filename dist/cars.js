@@ -1587,15 +1587,18 @@ export function ubicarAuto(c,x,z,a){
  c.obj.rotation.set(cabeceo,-a,alabeo,'YXZ')
  ajustarNivel?.(c,x,z,a,via,f,r)
  if(c.sacudida){
-  c.obj.rotation.x+=c.sacudida.cab
-  c.obj.rotation.z+=c.sacudida.ala
+  const cab=c.sacudida.cab,ala=c.sacudida.ala
+  // Elevar el pivote según el eje comprimido para que ruedas y parachoques no atraviesen el asfalto.
+  c.obj.position.y+=(cab<0?f:r)*abs(sin(cab))+via*abs(sin(ala))
+  c.obj.rotation.x+=cab
+  c.obj.rotation.z+=ala
  }
  if(c.volcado){
-  const v=c.volcado,ang=v.ang,sa=abs(sin(ang)),ca=cos(ang)
+  const v=c.volcado,ang=v.ang,sa=abs(sin(ang)),ca=cos(ang),cab=v.cab||0
   const w=c.contorno?.ancho??(c.sport?.99:c.suv?.957:.917)
   const alto=c.techo?c.techo*escala.y:c.sport?1.29:c.suv?1.71:1.45
-  c.obj.position.y+=Math.max(w*sa,w*.8*sa-alto*ca)+(v.y||0)
-  c.obj.rotation.x+=v.cab||0
+  c.obj.position.y+=Math.max(w*sa,w*.8*sa-alto*ca)+(cab<0?f:r)*abs(sin(cab))+(v.y||0)
+  c.obj.rotation.x+=cab
   c.obj.rotation.z+=ang
  }
  c.obj.matrixWorldNeedsUpdate=true

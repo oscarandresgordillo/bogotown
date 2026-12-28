@@ -263,9 +263,10 @@ export function step(dt,f,s,brake,run,piso,marcha){
    if(c.ride){c.x=p.x;c.z=p.z;c.a=p.a;poseRide(c)}else ubicarAuto(c,p.x,p.z,p.a)
    // ubicarAuto restablece la rasante en cada paso. Nunca realimentar
    // la suspensión visual al cálculo de gravedad ni al de colisiones.
-   if(c.inclinacionVial==null)c.inclinacionVial=c.obj.rotation.x
-   c.obj.rotation.x+=p.empuje*(c.ride?.0021:c.sport?.0016:.0027)
-   c.obj.rotation.z+=(c.ride?-Math.atan(p.balance/9.81)*.76:p.balance*(c.sport?.002:c.suv?.005:.0037))
+   if(c.inclinacionVial==null)c.inclinacionVial=c.obj.rotation.x-(c.sacudida?.cab||0)
+   const bus=c.tm||c.bus,van=!c.ride&&(bus||c.especial||c.semilargo>2.62)
+   c.obj.rotation.x+=p.empuje*(c.ride?.0021:bus?.0013:c.sport?.0015:van?.0022:c.suv?.0036:.0027)
+   c.obj.rotation.z+=(c.ride?-Math.atan(p.balance/9.81)*.76:p.balance*(bus?.003:c.sport?.002:van?.0042:c.suv?.0052:.0037))
    if(c.wheels)for(let w of c.wheels)w.rotation.x-=dt*p.v/.357
   }
  }else{

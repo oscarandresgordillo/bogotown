@@ -123,14 +123,27 @@ const masa=c=>c.tm?24:c.bus?(MASAS[c.real]??11):c.sport?1.45:MASAS[c.real]??(c.t
 const cgEstabilidad=c=>c.sport?1.32:c.suv?.86:c.especial||c.semilargo>2.6?.90:1
 const umbralVuelcoLateral=q=>10.2*cgEstabilidad(q)*Math.sqrt(masa(q)/1.25)
 const puedeVolcar=c=>!!c&&!c.ride&&!c.tm&&!c.bus&&!c.avion
+// Amortiguación por tipo de vehículo: rigidez, amortiguamiento, tope angular (rad) y respuesta al impacto.
+const SUSP_SPORT={kCab:74,kAla:68,amort:9.5,maxCab:.032,maxAla:.038,imp:.42}
+const SUSP_AUTO={kCab:52,kAla:46,amort:7.6,maxCab:.048,maxAla:.058,imp:.62}
+const SUSP_SUV={kCab:38,kAla:32,amort:6.4,maxCab:.065,maxAla:.082,imp:.78}
+const SUSP_CARGA={kCab:34,kAla:28,amort:6.2,maxCab:.045,maxAla:.068,imp:.55}
+const SUSP_BUS={kCab:28,kAla:24,amort:6.0,maxCab:.022,maxAla:.035,imp:.35}
+const CARGA=new Set(['n300','kangoo','h1','trafic','ducato','sprinter','nhr','ambulancia'])
+const suspension=c=>c.bus?SUSP_BUS:c.sport?SUSP_SPORT:(c.especial||c.semilargo>2.62||CARGA.has(c.real))?SUSP_CARGA:c.suv?SUSP_SUV:SUSP_AUTO
 function sacudirAuto(c,nx,nz,fuerza){
  if(!c||c.ride||c.tm||c.avion||c.volcado||!(fuerza>1.2))return
  const u=sin(c.a),v=cos(c.a)
  const f=nx*u-nz*v,lat=nx*v+nz*u
- const k=min(1.4,fuerza/(8*Math.sqrt(masa(c)/1.25)))
+ const p=suspension(c)
+ const k=min(1.2,fuerza/(10*Math.sqrt(masa(c)/1.25)))*p.imp
+ const topCab=p.maxCab*16,topAla=p.maxAla*16
  const s=c.sacudida||(c.sacudida={cab:0,vcab:0,ala:0,vala:0})
- s.vcab=max(-2.6,min(2.6,s.vcab-f*k*1.65))
- s.vala=max(-2.6,min(2.6,s.vala-lat*k*1.85))
+ // Tope progresivo: evita que contactos seguidos en varios subpasos acumulen cabeceo irreal.
+ const margenCab=f*s.cab>0?max(0,1-abs(s.cab)/p.maxCab):1
+ const margenAla=-lat*s.ala>0?max(0,1-abs(s.ala)/p.maxAla):1
+ s.vcab=max(-topCab,min(topCab,s.vcab+f*k*.95*margenCab))
+ s.vala=max(-topAla,min(topAla,s.vala-lat*k*1.15*margenAla))
  sacudiendo.add(c)
 }
 function volcarAuto(c,lado,intensidad,vx=0,vz=0,giro=0){
@@ -234,7 +247,7 @@ export function inercia(dt,p,piso,giroEntrada=0){
    }
    if(q===p.seat){p.x=q.x;p.z=q.z;p.a=q.a}
    if(v.auto&&abs(v.ang)<.035&&abs(v.vel)<.12){
-    q.sacudida={cab:0,vcab:.25,ala:0,vala:-v.vel*.6};sacudiendo.add(q)
+    q.sacudida={cab:0,vcab:.18,ala:0,vala:-v.vel*.45};sacudiendo.add(q)
     q.volcado=null;volcando.delete(q);q.vxGolpe=q.vzGolpe=0
    }
    if(typeof ubicarAuto==='function')ubicarAuto(q,q.x,q.z,q.a)
@@ -272,7 +285,7 @@ export function inercia(dt,p,piso,giroEntrada=0){
   v.vel+=-9.5*sin(4*v.ang)*dt
   v.vel*=exp(-dt*(v.y>.02?.55:2.7))
   v.ang+=v.vel*dt
-  v.vcab+=-24*v.cab*dt;v.vcab*=exp(-dt*5);v.cab+=v.vcab*dt
+  v.vcab+=-24*v.cab*dt;v.vcab*=exp(-dt*5);v.cab=max(-.14,min(.14,v.cab+v.vcab*dt))
   if(q===p.seat){p.x=q.x;p.z=q.z;p.a=q.a}
   if(v.t>.35&&v.y===0&&abs(v.vel)<.16&&abs(sin(4*v.ang))<.12&&hypot(q.vxGolpe||0,q.vzGolpe||0)<.2||v.t>5){
    const meta=Math.round(v.ang/(Math.PI/2))*(Math.PI/2),norm=Math.atan2(sin(meta),cos(meta))
@@ -284,9 +297,12 @@ export function inercia(dt,p,piso,giroEntrada=0){
  if(sacudiendo.size)for(const q of [...sacudiendo]){
   const s=q.sacudida
   if(!s||q.volcado||!listas.some(l=>l.includes(q))){sacudiendo.delete(q);continue}
-  s.vcab+=-42*s.cab*dt;s.vcab*=exp(-dt*6.8);s.cab+=s.vcab*dt
-  s.vala+=-38*s.ala*dt;s.vala*=exp(-dt*6.5);s.ala+=s.vala*dt
-  if(abs(s.cab)<.0015&&abs(s.vcab)<.01&&abs(s.ala)<.0015&&abs(s.vala)<.01){
+  const pS=suspension(q)
+  s.vcab+=-pS.kCab*s.cab*dt;s.vcab*=exp(-dt*pS.amort);s.cab+=s.vcab*dt
+  if(abs(s.cab)>pS.maxCab){s.cab=Math.sign(s.cab)*pS.maxCab;if(s.cab*s.vcab>0)s.vcab=0}
+  s.vala+=-pS.kAla*s.ala*dt;s.vala*=exp(-dt*pS.amort);s.ala+=s.vala*dt
+  if(abs(s.ala)>pS.maxAla){s.ala=Math.sign(s.ala)*pS.maxAla;if(s.ala*s.vala>0)s.vala=0}
+  if(abs(s.cab)<.0012&&abs(s.vcab)<.008&&abs(s.ala)<.0012&&abs(s.vala)<.008){
    q.sacudida=null;sacudiendo.delete(q)
   }
   if(q!==p.seat&&typeof ubicarAuto==='function')ubicarAuto(q,q.x,q.z,q.a)
@@ -489,6 +505,7 @@ export function conducir(p,x,z,a,piso,dt){
      return -1
     }
    }
+   if(vn>.25&&v*vn>2.5)sacudirAuto(c,nx,nz,v*vn)
    return 1
   }
   // Choque fijo sin normal (p. ej. chocaPilar o permiteAuto).

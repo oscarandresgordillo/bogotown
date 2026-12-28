@@ -37,18 +37,23 @@ try {
       export function ubicarAuto(c,x,z,a){
         c.x=x;c.z=z;c.a=a
         const escala=c.obj.scale
+        const via=(c.sport?.806:.78)*escala.x
+        const f=(c.sport?1.1553:c.taxi?1.442:1.387)*escala.z
+        const r=(c.sport?1.4963:c.taxi?1.465:1.369)*escala.z
         let y=.187
         let rx=0,rz=0
         if(c.sacudida){
-          rx+=c.sacudida.cab
-          rz+=c.sacudida.ala
+          const cab=c.sacudida.cab,ala=c.sacudida.ala
+          y+=(cab<0?f:r)*Math.abs(Math.sin(cab))+via*Math.abs(Math.sin(ala))
+          rx+=cab
+          rz+=ala
         }
         if(c.volcado){
-          const v=c.volcado,ang=v.ang,sa=Math.abs(Math.sin(ang)),ca=Math.cos(ang)
+          const v=c.volcado,ang=v.ang,sa=Math.abs(Math.sin(ang)),ca=Math.cos(ang),cab=v.cab||0
           const w=c.contorno?.ancho??(c.sport?.99:c.suv?.957:.917)
           const alto=c.techo?c.techo*escala.y:c.sport?1.29:c.suv?1.71:1.45
-          y+=Math.max(w*sa,w*.8*sa-alto*ca)+(v.y||0)
-          rx+=v.cab||0
+          y+=Math.max(w*sa,w*.8*sa-alto*ca)+(cab<0?f:r)*Math.abs(Math.sin(cab))+(v.y||0)
+          rx+=cab
           rz+=ang
         }
         c.obj.position.set(x,y,z)
@@ -271,7 +276,75 @@ try {
   for (let i = 0; i < 220 && propio.volcado; i++) inercia(.016, actor, piso, 0)
   assert.equal(propio.volcado, null, 'Subir a un carro volcado lo endereza automáticamente')
 
-  console.log('Pruebas superadas: normales, esquinas, deslizamiento, destrabe, muro delgado, pesos, sacudida y volcamiento.')
+  // 8. Choque frontal repetido sin hundimiento y amortiguación diferenciada por tipo
+  // 8a: Ferrari (sport) chocando por detrás a un sedán (logan2) a 22 m/s durante 8 subpasos consecutivos
+  cars.length = 0; traffic.length = 0
+  const ferrari = crearAuto(cars, 0, -150, 0, {sport: true})
+  const sedanChoque = crearAuto(traffic, 0, -154.6, 0, {real: 'logan2'})
+  const pF8 = {seat: ferrari, v: 22, x: ferrari.x, z: ferrari.z, a: 0, impacto: 0}
+  const revisarAltura = (auto, f, r, holgura, etiqueta) => {
+    const rx = auto.obj.rotation.x
+    const dy = auto.obj.position.y - .187
+    const ruedaMin = dy - (rx < 0 ? f : r) * Math.abs(Math.sin(rx))
+    assert.ok(ruedaMin >= -.001, `${etiqueta}: las ruedas no deben hundirse (${ruedaMin})`)
+    const parachoquesMin = dy + holgura * Math.cos(rx) - 2.27 * Math.abs(Math.sin(rx))
+    assert.ok(parachoquesMin > 0, `${etiqueta}: el parachoques no debe cruzar el asfalto (${parachoquesMin})`)
+  }
+  let vioCabFerrari = false, vioCabSedan = false
+  for (let i = 0; i < 8; i++) {
+    pF8.v = 22
+    conducir(pF8, ferrari.x, ferrari.z - .35, 0, piso, .016)
+    inercia(.016, pF8, piso, 0)
+    ubicarAuto(ferrari, pF8.x, pF8.z, pF8.a)
+    if (i === 0) {
+      assert.ok((ferrari.sacudida?.cab || 0) < 0, 'El deportivo que frena de golpe debe hundir la nariz (cab < 0)')
+      assert.ok((sedanChoque.sacudida?.cab || 0) > 0, 'El sedán golpeado atrás debe agachar la cola (cab > 0)')
+    }
+    if (ferrari.sacudida?.cab < 0) vioCabFerrari = true
+    if (sedanChoque.sacudida?.cab > 0) vioCabSedan = true
+    assert.ok(Math.abs(ferrari.sacudida?.cab || 0) <= .0321, 'Cabeceo Ferrari acotado por maxCab')
+    assert.ok(Math.abs(sedanChoque.sacudida?.cab || 0) <= .0481, 'Cabeceo sedán acotado por maxCab')
+    revisarAltura(ferrari, 1.1553, 1.4963, .11, 'Ferrari subpaso')
+    revisarAltura(sedanChoque, 1.387, 1.369, .16, 'Sedán subpaso')
+  }
+  assert.ok(vioCabFerrari && vioCabSedan, 'Ambos autos deben cabecear en el impacto')
+  for (let i = 0; i < 90; i++) {
+    inercia(.016, pF8, piso, 0)
+    ubicarAuto(ferrari, pF8.x, pF8.z, pF8.a)
+    assert.ok(Math.abs(ferrari.sacudida?.cab || 0) <= .0321, 'Cabeceo Ferrari acotado en amortiguación')
+    assert.ok(Math.abs(sedanChoque.sacudida?.cab || 0) <= .0481, 'Cabeceo sedán acotado en amortiguación')
+    revisarAltura(ferrari, 1.1553, 1.4963, .11, 'Ferrari inercia')
+    revisarAltura(sedanChoque, 1.387, 1.369, .16, 'Sedán inercia')
+  }
+  assert.equal(ferrari.sacudida, null, 'La sacudida del Ferrari debe amortiguarse por completo')
+  assert.equal(sedanChoque.sacudida, null, 'La sacudida del sedán debe amortiguarse por completo')
+
+  // 8b: Comparación de amortiguación contra muro fijo (x = -15) a 12 m/s: deportivo vs Prado SUV
+  cars.length = 0; traffic.length = 0
+  const sportMuro = crearAuto(cars, -12.6, -115, -Math.PI / 2, {sport: true})
+  const pSportM = {seat: sportMuro, v: 12, x: sportMuro.x, z: sportMuro.z, a: -Math.PI / 2, impacto: 0}
+  assert.equal(conducir(pSportM, -12.95, -115, -Math.PI / 2, piso, .016), 1)
+  let picoSport = 0
+  for (let i = 0; i < 60; i++) {
+    inercia(.016, pSportM, piso, 0)
+    picoSport = Math.max(picoSport, Math.abs(sportMuro.sacudida?.cab || 0))
+  }
+
+  cars.length = 0; traffic.length = 0
+  const suvMuro = crearAuto(cars, -12.6, -115, -Math.PI / 2, {real: 'prado150', suv: true})
+  const pSuvM = {seat: suvMuro, v: 12, x: suvMuro.x, z: suvMuro.z, a: -Math.PI / 2, impacto: 0}
+  assert.equal(conducir(pSuvM, -12.95, -115, -Math.PI / 2, piso, .016), 1)
+  let picoSuv = 0
+  for (let i = 0; i < 60; i++) {
+    inercia(.016, pSuvM, piso, 0)
+    picoSuv = Math.max(picoSuv, Math.abs(suvMuro.sacudida?.cab || 0))
+  }
+
+  assert.ok(picoSport > .005 && picoSuv > .005, `Ambos deben cabecear contra el muro (sport=${picoSport}, suv=${picoSuv})`)
+  assert.ok(picoSport < picoSuv, `El deportivo debe cabecear menos que la SUV (sport=${picoSport}, suv=${picoSuv})`)
+  assert.ok(picoSport <= .0321 && picoSuv <= .0651, 'Los cabeceos pico respetan sus topes por tipo')
+
+  console.log('Pruebas superadas: normales, esquinas, deslizamiento, destrabe, muro delgado, pesos, sacudida, suspensión y volcamiento.')
 } finally {
   await rm(tmp, {recursive: true, force: true})
 }
