@@ -199,7 +199,7 @@ export function porcentajeCombustible(q){
  return Math.max(0,Math.min(100,(q.combustible/q.tanque)*100))
 }
 
-export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,autos,alPagar}){
+export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,autos,bloqueo,alPagar}){
  // Estilos del indicador de combustible (analógico E/F con aguja y digital % limpio),
  // del botón contextual de gasolinera y del panel de tanqueo.
  const estilo=document.createElement('style')
@@ -308,6 +308,8 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   get q(){return estacionActual},
   e:cerrar,
   raton:true,
+  enAuto:true,
+  alcance:DISTANCIA_BOMBA,
   cerrar(){if(panelEl)panelEl.hidden=true;estacionActual=null}
  }
 
@@ -491,14 +493,46 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   return false
  }
 
+ function despejarIslero(est){
+  if(!est||est.despejado)return
+  est.despejado=true
+  // Si el centro geométrico de la estación cae dentro de un surtidor o columna,
+  // mover al islero a un punto libre junto a la isla (2.4 a 5.2 m).
+  const libre=(x,z)=>!bloqueo||!bloqueo(x,z,.45)
+  if(libre(est.x,est.z)){
+   // Aun si no hay colisión registrada, desplazar 2.2 m hacia un costado libre del surtidor.
+   for(const [dx,dz] of [[2.2,1.6],[-2.2,1.6],[2.2,-1.6],[-2.2,-1.6],[3.2,0],[-3.2,0]]){
+    if(libre(est.x+dx,est.z+dz)){
+     est.x+=dx;est.z+=dz
+     if(est.g){est.g.position.x=est.x;est.g.position.z=est.z}
+     return
+    }
+   }
+   return
+  }
+  for(const rad of [2.4,3.4,4.5,5.5]){
+   for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,nx=est.x+Math.cos(a)*rad,nz=est.z+Math.sin(a)*rad
+    if(libre(nx,nz)){
+     est.x=nx;est.z=nz
+     if(est.g){est.g.position.x=nx;est.g.position.z=nz}
+     return
+    }
+   }
+  }
+ }
+
  function estacionCercana(){
   for(const q of isleros){
-   if(Math.hypot(q.x-p.x,q.z-p.z)<DISTANCIA_BOMBA)return q
+   const d=Math.hypot(q.x-p.x,q.z-p.z)
+   if(d<55&&!q.despejado)despejarIslero(q)
+   if(d<DISTANCIA_BOMBA)return q
   }
   return null
  }
 
  function abrirCercana(){
+  if(panelEl&&!panelEl.hidden){cerrar();return true}
   const est=estacionCercana()
   if(!est)return false
   abrir(est)

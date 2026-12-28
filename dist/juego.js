@@ -605,7 +605,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
 const fichaVehiculo=crearFichaVehiculo({raiz:$('#hud')})
-const gasolina=crearSistemaCombustible({hud:$('#hud'),p,say,gente,liberar:()=>raton?.soltar(),ley,ruidos,autos:traffic,alPagar:()=>ruidos.compra()})
+const gasolina=crearSistemaCombustible({hud:$('#hud'),p,say,gente,liberar:()=>raton?.soltar(),ley,ruidos,autos:traffic,bloqueo:blocked,alPagar:()=>ruidos.compra()})
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
 const enEncargo=()=>mision.activa||camello.activo
