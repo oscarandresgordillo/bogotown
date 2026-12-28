@@ -39,6 +39,10 @@ try {
         const escala=c.obj.scale
         let y=.187
         let rx=0,rz=0
+        if(c.sacudida){
+          rx+=c.sacudida.cab
+          rz+=c.sacudida.ala
+        }
         if(c.volcado){
           const v=c.volcado,ang=v.ang,sa=Math.abs(Math.sin(ang)),ca=Math.cos(ang)
           const w=c.contorno?.ancho??(c.sport?.99:c.suv?.957:.917)
@@ -184,39 +188,51 @@ try {
   assert.equal(hDelg, 1, 'No debe atravesar el muro delgado al saltar su eje')
   assert.ok(pDelg.x > -15, 'Permanece del lado correcto del muro')
 
-  // 6. Volcamiento: toque suave no vuelca; T-bone vuelca SUV antes que deportivo
+  // 6. Sistema de pesos, reacción de chasis y volcamiento lateral
   cars.length = 0; traffic.length = 0
-  const golpeador = crearAuto(cars, -3.3, -135, Math.PI / 2)
-  const sedan = crearAuto(traffic, 0, -135, 0)
+  const golpeador = crearAuto(cars, -3.3, -135, Math.PI / 2, {real: 'picanto3'})
+  const sedan = crearAuto(traffic, 0, -135, 0, {real: 'logan2'})
   const pGolpe = {seat: golpeador, v: 6, x: golpeador.x, z: golpeador.z, a: golpeador.a, impacto: 0}
   conducir(pGolpe, golpeador.x + .25, golpeador.z, golpeador.a, piso, .016)
   assert.equal(sedan.volcado, null, 'Un toque suave (< 8 m/s) no vuelca el carro')
+  assert.ok(sedan.sacudida, 'El carro golpeado reacciona con sacudida de suspensión')
 
-  // SUV vs deportivo a 10 m/s lateral
+  // Liviano (Picanto 1 t) vs pesado (Hilux 2.25 t) a 11 m/s lateral: no vuelca la Hilux, pero sí la sacude y desplaza.
   cars.length = 0; traffic.length = 0
-  const embiste1 = crearAuto(cars, -3.3, -145, Math.PI / 2)
-  const suv = crearAuto(traffic, 0, -145, 0, {suv: true})
-  const pE1 = {seat: embiste1, v: 10, x: embiste1.x, z: embiste1.z, a: embiste1.a, impacto: 0}
-  assert.equal(conducir(pE1, embiste1.x + .25, embiste1.z, embiste1.a, piso, .016), 0)
-  assert.ok(suv.volcado, 'Una SUV debe volcarse ante un impacto lateral fuerte de 10 m/s')
+  const picantoAtacante = crearAuto(cars, -3.3, -145, Math.PI / 2, {real: 'picanto3'})
+  const hiluxPesada = crearAuto(traffic, 0, -145, 0, {real: 'hilux8', suv: true})
+  const pLivVsPes = {seat: picantoAtacante, v: 11, x: picantoAtacante.x, z: picantoAtacante.z, a: picantoAtacante.a, impacto: 0}
+  assert.equal(conducir(pLivVsPes, picantoAtacante.x + .25, picantoAtacante.z, picantoAtacante.a, piso, .016), 0)
+  assert.equal(hiluxPesada.volcado, null, 'Un Picanto a 11 m/s no debe volcar una Hilux')
+  assert.ok(hiluxPesada.sacudida && Math.hypot(hiluxPesada.vxGolpe || 0, hiluxPesada.vzGolpe || 0) > 0, 'La Hilux igual reacciona al golpe')
 
-  for (let i = 0; i < 400 && suv.volcado && !suv.volcado.quieto; i++) inercia(.016, pE1, piso, 0)
-  assert.ok(suv.volcado?.quieto, 'La SUV se asienta de costado o boca arriba')
-  assert.ok(Math.abs(suv.volcado.ang) >= Math.PI / 2 - .01)
+  // Pesado (Hilux 2.25 t) vs liviano (Picanto 1 t) a 10 m/s lateral: sí vuelca al Picanto.
+  cars.length = 0; traffic.length = 0
+  const hiluxAtacante = crearAuto(cars, -3.3, -145, Math.PI / 2, {real: 'hilux8', suv: true})
+  const picanto = crearAuto(traffic, 0, -145, 0, {real: 'picanto3'})
+  const pPesVsLiv = {seat: hiluxAtacante, v: 10, x: hiluxAtacante.x, z: hiluxAtacante.z, a: hiluxAtacante.a, impacto: 0}
+  assert.equal(conducir(pPesVsLiv, hiluxAtacante.x + .25, hiluxAtacante.z, hiluxAtacante.a, piso, .016), 0)
+  assert.ok(picanto.volcado, 'Una Hilux a 10 m/s sí debe volcar un Picanto de lado')
+
+  for (let i = 0; i < 400 && picanto.volcado && !picanto.volcado.quieto; i++) inercia(.016, pPesVsLiv, piso, 0)
+  assert.ok(picanto.volcado?.quieto, 'El Picanto se asienta de costado o boca arriba')
+  assert.ok(Math.abs(picanto.volcado.ang) >= Math.PI / 2 - .01)
   // Verificar que el pivote eleva el costado/techo por encima del asfalto
-  const esTecho = Math.abs(Math.abs(suv.volcado.ang) - Math.PI) < .2
-  if (esTecho) assert.ok(suv.obj.position.y - 1.71 >= .18, 'El techo no se hunde en el suelo')
-  else assert.ok(suv.obj.position.y - .957 >= .18, 'El costado no se hunde en el suelo')
+  const esTecho = Math.abs(Math.abs(picanto.volcado.ang) - Math.PI) < .2
+  if (esTecho) assert.ok(picanto.obj.position.y - 1.45 >= .18, 'El techo no se hunde en el suelo')
+  else assert.ok(picanto.obj.position.y - .917 >= .18, 'El costado no se hunde en el suelo')
 
+  // Choque frontal: Picanto (1 t) contra Prado (2.4 t) a 15 m/s -> no vuelca el Picanto y la Prado sí reacciona.
   cars.length = 0; traffic.length = 0
-  const embiste2 = crearAuto(cars, -3.3, -155, Math.PI / 2)
-  const deportivo = crearAuto(traffic, 0, -155, 0, {sport: true})
-  const pE2 = {seat: embiste2, v: 10, x: embiste2.x, z: embiste2.z, a: embiste2.a, impacto: 0}
-  conducir(pE2, embiste2.x + .25, embiste2.z, embiste2.a, piso, .016)
-  assert.equal(deportivo.volcado, null, 'Un deportivo es más estable y no vuelca con el mismo golpe de 10 m/s')
+  const picantoFrente = crearAuto(cars, 0, -150, 0, {real: 'picanto3'})
+  const pradoFrente = crearAuto(traffic, 0, -154.6, Math.PI, {real: 'prado150', suv: true})
+  const pFrontal = {seat: picantoFrente, v: 15, x: picantoFrente.x, z: picantoFrente.z, a: 0, impacto: 0}
+  conducir(pFrontal, 0, -150.3, 0, piso, .016)
+  assert.equal(picantoFrente.volcado, null, 'Un choque frontal plano no debe volcar al carro liviano')
+  assert.ok(pradoFrente.sacudida && Math.hypot(pradoFrente.vxGolpe || 0, pradoFrente.vzGolpe || 0) > 0, 'El vehículo grande reacciona y se mueve al recibir el choque frontal')
 
   // 7. Choque fuerte contra árbol vuelca al jugador, bloquea conducción, impide salir rodando,
-  // permite bajar quieto y enderezar con dirección (A/D)
+  // permite bajar quieto y enderezar orgánicamente con dirección (A/D)
   cars.length = 0; traffic.length = 0
   const propio = crearAuto(cars, 10, -97.4, 0)
   Object.assign(actor, {seat: propio, x: propio.x, z: propio.z, a: 0, v: 16, steer: 0, balance: 0, empuje: 0, arrastre: 0})
@@ -230,22 +246,32 @@ try {
   for (let i = 0; i < 400 && propio.volcado && !propio.volcado.quieto; i++) inercia(.016, actor, piso, 0)
   assert.ok(propio.volcado?.quieto, 'El carro del jugador se asienta volcado')
 
-  // Verificar enderezado con dirección (s = 1)
-  for (let i = 0; i < 120 && propio.volcado; i++) inercia(.016, actor, piso, 1)
-  assert.equal(propio.volcado, null, 'Mantener dirección A/D endereza el carro')
+  // Animación orgánica desde boca arriba (180°): soltar muy pronto devuelve al carro al techo.
+  propio.volcado = {ang: Math.PI, vel: 0, cab: 0, vcab: 0, y: 0, vy: 0, giro: 0, quieto: true, t: 0, enderezando: 0, auto: false, dirEnderezar: 0}
+  for (let i = 0; i < 15; i++) inercia(.016, actor, piso, 1) // ~0.24 s
+  assert.ok(propio.volcado && !propio.volcado.quieto, 'A los 0.24 s apenas empieza a balancearse')
+  for (let i = 0; i < 200 && propio.volcado && !propio.volcado.quieto; i++) inercia(.016, actor, piso, 0)
+  assert.ok(propio.volcado?.quieto, 'Soltar A/D antes de vencer el equilibrio deja caer el carro de nuevo')
+
+  // Mantener dirección A/D desde 180°: no termina de golpe a los 0.4 s, y completa alrededor de ~2.2 s.
+  for (let i = 0; i < 25; i++) inercia(.016, actor, piso, 1) // 0.4 s
+  assert.ok(propio.volcado && !propio.volcado.quieto, 'El enderezado es gradual y no termina en 0.4 s')
+  for (let i = 0; i < 220 && propio.volcado; i++) inercia(.016, actor, piso, 1)
+  assert.equal(propio.volcado, null, 'Mantener dirección A/D termina de enderezar el carro')
 
   // Verificar salida segura una vez volcado y quieto
-  propio.volcado = {ang: Math.PI / 2, vel: 0, cab: 0, vcab: 0, y: 0, vy: 0, giro: 0, quieto: true, t: 1, enderezando: 0}
+  propio.volcado = {ang: Math.PI / 2, vel: 0, cab: 0, vcab: 0, y: 0, vy: 0, giro: 0, quieto: true, t: 1, enderezando: 0, auto: false, dirEnderezar: 0}
   assert.equal(enter(piso), '', 'Se puede bajar de un carro volcado y quieto')
   assert.equal(actor.seat, null)
 
-  // Verificar que volver a subir a un carro volcado lo endereza
+  // Verificar que volver a subir a un carro volcado lo endereza automáticamente sin mantener tecla
   assert.equal(enter(piso), '')
   assert.equal(propio.volcado.enderezando, 1)
-  for (let i = 0; i < 120 && propio.volcado; i++) inercia(.016, actor, piso, 0)
+  assert.equal(propio.volcado.auto, true)
+  for (let i = 0; i < 220 && propio.volcado; i++) inercia(.016, actor, piso, 0)
   assert.equal(propio.volcado, null, 'Subir a un carro volcado lo endereza automáticamente')
 
-  console.log('Pruebas superadas: normales, esquinas, deslizamiento, destrabe, muro delgado y volcamiento.')
+  console.log('Pruebas superadas: normales, esquinas, deslizamiento, destrabe, muro delgado, pesos, sacudida y volcamiento.')
 } finally {
   await rm(tmp, {recursive: true, force: true})
 }

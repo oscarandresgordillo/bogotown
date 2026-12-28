@@ -529,7 +529,7 @@ export function estacionar(p){
   opciones.sort((a,b)=>a.peso-b.peso)
   for(const {x,z,a} of opciones){
    if(cabeAuto(x,z,a,c,0))continue
-   c.desplazado=false;c.salud=100;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0;c.volcado=null
+   c.desplazado=false;c.salud=100;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0;c.volcado=null;c.sacudida=null
    ubicarAuto(c,x,z,a)
    c.obj.visible=true
    return c

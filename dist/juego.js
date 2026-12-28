@@ -400,7 +400,7 @@ const llegada=aparicion({calle:(x,z)=>calleCercana(x,z)[0],eje:ejeCercano,bloque
 function traerCupe(q=llegada.cupe(p.x,p.z)){
  const c=cars[0]
  if(!q||c.garaje||p.seat===c)return false
- Object.assign(c,{desplazado:false,bahia:false,salud:100,apoyo:0,inclinacionVial:undefined,contacto:0,volcado:null})
+ Object.assign(c,{desplazado:false,bahia:false,salud:100,apoyo:0,inclinacionVial:undefined,contacto:0,volcado:null,sacudida:null})
  ubicarAuto(c,q.x,q.z,q.a);c.obj.visible=true
  return true
 }
@@ -1548,7 +1548,7 @@ if(opciones.has('sliders')){
   }
   const c=cars.find(c=>c.sport)
   if(!m||!c)return m
-  c.obj.visible=true;ubicarAuto(c,m.X,m.Z,m.a);Object.assign(c,{bahia:false,contacto:0,desplazado:true,tomado:true,volcado:null})
+  c.obj.visible=true;ubicarAuto(c,m.X,m.Z,m.a);Object.assign(c,{bahia:false,contacto:0,desplazado:true,tomado:true,volcado:null,sacudida:null})
   Object.assign(p,{seat:c,x:c.x,z:c.z,a:c.a,pitch:0,steer:0,aim:0,v:0,balance:0,empuje:0,arrastre:0,volante:0})
   jugador.reiniciar();suavizado.invalidar();hood=false;updateUI();return m
  }

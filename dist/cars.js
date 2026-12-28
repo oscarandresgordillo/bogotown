@@ -1586,6 +1586,10 @@ export function ubicarAuto(c,x,z,a){
  c.obj.position.set(x,(r*frente+f*cola)/(f+r)+.187+(c.bahia?.146:0),z)
  c.obj.rotation.set(cabeceo,-a,alabeo,'YXZ')
  ajustarNivel?.(c,x,z,a,via,f,r)
+ if(c.sacudida){
+  c.obj.rotation.x+=c.sacudida.cab
+  c.obj.rotation.z+=c.sacudida.ala
+ }
  if(c.volcado){
   const v=c.volcado,ang=v.ang,sa=abs(sin(ang)),ca=cos(ang)
   const w=c.contorno?.ancho??(c.sport?.99:c.suv?.957:.917)
@@ -1891,7 +1895,7 @@ function reentrada(q,p,x,z){
 function colocarEnCircuito(q,p,pintar,t,x,z,a){
  if(q.reincorporar){
   if(!reentrada(q,p,x,z))return
-  q.reincorporar=false;q.volcado=null;q.obj.visible=true
+  q.reincorporar=false;q.volcado=null;q.sacudida=null;q.obj.visible=true
  }
  q.t=t
  if(pintar)ubicarAuto(q,x,z,a)

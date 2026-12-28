@@ -25,7 +25,7 @@ export function reset(){
  cars.forEach((q,i)=>{
   detenerGolpe(q)
   const [x,z,a,bahia]=places[i]
-  Object.assign(q,{bahia,salud:100,desplazado:false,contacto:0,apoyo:0,inclinacionVial:undefined,volcado:null})
+  Object.assign(q,{bahia,salud:100,desplazado:false,contacto:0,apoyo:0,inclinacionVial:undefined,volcado:null,sacudida:null})
   if(q.pool){q.obj.visible=false;return}
   ubicarAuto(q,x,z,a);q.obj.visible=true
  })
@@ -168,7 +168,7 @@ export function enter(piso,alTomar){
   alTomar?.(c.x,c.z,c.a,c.nivel||0)
  }
  detenerGolpe(c);c.bahia=false;c.contacto=0;c.desplazado=true
- if(c.volcado){c.volcado.enderezando=1;c.volcado.quieto=false}
+ if(c.volcado){c.volcado.enderezando=1;c.volcado.auto=true;c.volcado.quieto=false;c.volcado.dirEnderezar=0}
  Object.assign(p,{seat:c,x:c.x,z:c.z,a:c.a,pitch:0,steer:0,aim:0,v:0})
  ubicarAuto(c,c.x,c.z,c.a)
  return ''
