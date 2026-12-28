@@ -631,10 +631,10 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
  function asegurarElectrico(t){
   if(motorElectrico)return motorElectrico
   const o1=ac.createOscillator(),o2=ac.createOscillator(),filtro=ac.createBiquadFilter(),vol=ac.createGain()
-  o1.type='sine';o2.type='triangle'
-  o1.frequency.value=165;o2.frequency.value=330
-  filtro.type='lowpass';filtro.frequency.value=1400;vol.gain.value=0
-  const sub=ac.createGain();sub.gain.value=.28
+  o1.type='sine';o2.type='sine'
+  o1.frequency.value=82;o2.frequency.value=123
+  filtro.type='lowpass';filtro.frequency.value=420;vol.gain.value=0
+  const sub=ac.createGain();sub.gain.value=.14
   o1.connect(filtro);o2.connect(sub).connect(filtro);filtro.connect(vol).connect(mezcla)
   o1.start(t);o2.start(t)
   motorElectrico={o1,o2,hz:filtro.frequency,vol:vol.gain}
@@ -711,11 +711,11 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
    apagarV8(t)
    if(motorFamilia){motorFamilia.vol.setTargetAtTime(0,t,.03);motorFamilia.parar(t+.14);motorFamilia=null;archivoFamilia=null}
    const ev=asegurarElectrico(t)
-   const fBase=(155+v*26+acelerar*42)*perfil.tonoBase*(1-.2*misfire)
-   ev.o1.frequency.setTargetAtTime(fBase,t,.06)
-   ev.o2.frequency.setTargetAtTime(fBase*2.02,t,.06)
-   ev.hz.setTargetAtTime(perfil.filtroBase+v*65+acelerar*420,t,.08)
-   const nivelEv=vivo?perfil.ganancia*(.18+.82*limitar(v/14+acelerar*.55))*(1-.35*misfire):0
+   const fBase=(78+v*8.5+acelerar*15)*perfil.tonoBase*(1-.2*misfire)
+   ev.o1.frequency.setTargetAtTime(fBase,t,.07)
+   ev.o2.frequency.setTargetAtTime(fBase*1.5,t,.07)
+   ev.hz.setTargetAtTime(perfil.filtroBase+v*22+acelerar*130,t,.08)
+   const nivelEv=vivo?perfil.ganancia*(.14+.86*limitar(v/16+acelerar*.5))*(1-.35*misfire):0
    ev.vol.setTargetAtTime(nivelEv,t,.06)
    rodar(propio,t,1,0,480,.105*limitar(v/18),520+v*42)
   }else{

@@ -11,9 +11,9 @@ export const PERFILES_MOTOR={
   limites:[0,Infinity],
   relaciones:[.08],
   tonoBase:1,
-  filtroBase:900,
-  ganancia:.115,
-  encendido:{tipo:'electrico',dur:.38,tono:580},
+  filtroBase:380,
+  ganancia:.038,
+  encendido:{tipo:'electrico',dur:.38,tono:440},
   cambio:{tipo:'ninguno'},
   falla:{tipo:'electrica',umbral:55,severa:28}
  },
