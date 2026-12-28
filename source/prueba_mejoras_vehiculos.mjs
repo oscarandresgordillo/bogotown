@@ -115,4 +115,22 @@ assert.ok(gNormal>0&&gTrancon>0,'debe consumir combustible en marcha y en tranc�
 assert.equal(gApagado,0,'con motor apagado no consume gasolina')
 assert.ok(porcentajeCombustible(picanto)>0&&porcentajeCombustible(picanto)<=100)
 
+// Verificar que los 53 isleros estén despejados respecto a la geometría 3D real de su estación
+const {auditarGasolineras}=await import('./calcular_isleros.mjs')
+assert.equal(GASOLINERAS.length,53,'deben estar las 53 gasolineras del mapa')
+for(const g of GASOLINERAS){
+ assert.ok(Number.isFinite(g.isleroX)&&Number.isFinite(g.isleroZ)&&g.mediaW>0,`datos de islero/patio incompletos en ${g.nombre}`)
+}
+const audit=auditarGasolineras(GASOLINERAS)
+assert.equal(audit.ok,true,'todos los isleros deben quedar fuera de bombas/oficinas con despeje >= 1.0 m')
+for(const r of audit.resultados){
+ assert.equal(r.adentro,false,`islero dentro de obstáculo en ${r.nombre} (${r.despeje.toFixed(2)} m)`)
+ assert.ok(r.despeje>=1.0,`despeje insuficiente en ${r.nombre}: ${r.despeje.toFixed(2)} m`)
+ assert.ok(r.distBomba<=12.5,`islero demasiado lejos en ${r.nombre}: ${r.distBomba.toFixed(1)} m`)
+}
+for(const clave of ['Terpel Bosa · Sur','Terpel Avenida 68','Texaco Carrera 9','Primax Carrera 7']){
+ const match=audit.resultados.filter(r=>r.nombre===clave)
+ assert.ok(match.length>0&&match.every(r=>!r.adentro&&r.despeje>=1.0),`falló verificación explícita de ${clave}`)
+}
+
 console.log('OK: motoresSonido, fichaVehiculo, reaccionChoques y combustible')
