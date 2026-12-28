@@ -6,7 +6,7 @@ import {doble,glifo} from './leyendas.js'
 
 export const PRECIO_LITRO=4200 // ~$15.900 COP por galón en Bogotá
 export const MONTOS_TANQUEO=[10000,20000,30000,50000,70000,100000]
-const ESCALA_CONSUMO=22 // Escala jugable para percibir consumo sin agotar en segundos
+const ESCALA_CONSUMO=16.5 // ~30% más duración de tanque manteniendo peso, motor y trancón
 const DISTANCIA_BOMBA=24
 const DISTANCIA_FUGA=30
 const COLOR_BOMBA=0xf59e0b
@@ -615,7 +615,23 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   abrirCercana,
   estacionCercana,
   enDeuda:()=>!!deuda,
-  mini(map,pos,scale,puntoMini){if(!puntoMini)return;for(const q of isleros)if(Math.hypot(q.x-pos.x,q.z-pos.z)<700)puntoMini(map,pos,q.x,q.z,scale,'#f59e0b')},
-  puntos:()=>isleros.map(q=>({x:q.x,z:q.z,nombre:tr('Gasolinera'),color:'#f59e0b'}))
+  mini(map,pos,scale,puntoMini){
+   for(const q of isleros){
+    const d=Math.hypot(q.x-pos.x,q.z-pos.z)
+    if(d>=750)continue
+    const dx=(q.x-pos.x)*scale,dz=(q.z-pos.z)*scale,r=Math.hypot(dx,dz)
+    if(r>=185){if(puntoMini)puntoMini(map,pos,q.x,q.z,scale,'#f59e0b');continue}
+    map.save();map.setTransform(1,0,0,1,0,0);map.translate(220+dx,220+dz)
+    map.beginPath();map.arc(0,0,16,0,Math.PI*2);map.fillStyle='#f59e0b';map.fill()
+    map.lineWidth=4;map.strokeStyle='#1c282b';map.stroke()
+    map.fillStyle='#14181c';map.fillRect(-7,-8,10.5,16)
+    map.fillStyle='#fef3c7';map.fillRect(-5,-6,6.5,4.8)
+    map.strokeStyle='#14181c';map.lineWidth=2.4;map.beginPath()
+    map.moveTo(3.5,-3.5);map.lineTo(7,-1.5);map.lineTo(7,4.5);map.arc(5.2,4.5,1.8,0,Math.PI)
+    map.stroke()
+    map.restore()
+   }
+  },
+  puntos:()=>isleros.map(q=>({x:q.x,z:q.z,nombre:q.nombre,color:'#f59e0b',icono:'gasolina'}))
  }
 }
