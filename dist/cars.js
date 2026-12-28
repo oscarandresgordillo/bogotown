@@ -1268,9 +1268,10 @@ function mostrar(q,p,dt,conductor){
  // El grupo original sigue disponible para la sonda y las colisiones.
  // La cámara principal comparte las tres piezas exteriores por modelo.
  const individual=!cerca&&d2<48*48
- if(q.sombra.visible!==(individual||cerca)||q.lejos[0].visible!==individual){
+ const verSombra=(individual||cerca)&&!(q.volcado&&abs(q.volcado.ang)>.35)
+ if(q.sombra.visible!==verSombra||q.lejos[0].visible!==individual){
   for(const m of q.lejos)m.visible=m.matrixWorldAutoUpdate=individual
-  q.sombra.visible=individual||cerca
+  q.sombra.visible=verSombra
   q.obj.matrixWorldNeedsUpdate=true
  }
  if(!cerca){
@@ -1585,6 +1586,14 @@ export function ubicarAuto(c,x,z,a){
  c.obj.position.set(x,(r*frente+f*cola)/(f+r)+.187+(c.bahia?.146:0),z)
  c.obj.rotation.set(cabeceo,-a,alabeo,'YXZ')
  ajustarNivel?.(c,x,z,a,via,f,r)
+ if(c.volcado){
+  const v=c.volcado,ang=v.ang,sa=abs(sin(ang)),ca=cos(ang)
+  const w=c.contorno?.ancho??(c.sport?.99:c.suv?.957:.917)
+  const alto=c.techo?c.techo*escala.y:c.sport?1.29:c.suv?1.71:1.45
+  c.obj.position.y+=Math.max(w*sa,w*.8*sa-alto*ca)+(v.y||0)
+  c.obj.rotation.x+=v.cab||0
+  c.obj.rotation.z+=ang
+ }
  c.obj.matrixWorldNeedsUpdate=true
 }
 // Las piezas rígidas conservan su transformada local. El grupo padre sigue
@@ -1882,7 +1891,7 @@ function reentrada(q,p,x,z){
 function colocarEnCircuito(q,p,pintar,t,x,z,a){
  if(q.reincorporar){
   if(!reentrada(q,p,x,z))return
-  q.reincorporar=false;q.obj.visible=true
+  q.reincorporar=false;q.volcado=null;q.obj.visible=true
  }
  q.t=t
  if(pintar)ubicarAuto(q,x,z,a)
@@ -2153,6 +2162,7 @@ function silueta(buffer){
  return g
 }
 function mostrarDeportivo(q,cerca){
+ if(q.sombra)q.sombra.visible=!(q.volcado&&abs(q.volcado.ang)>.35)
  if(cerca===q.cerca)return
  q.cerca=cerca
  q.silueta.visible=!cerca

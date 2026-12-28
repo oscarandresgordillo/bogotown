@@ -6,6 +6,12 @@ import {cierre,chocaCuerpo} from './calzadaCerrada.js'
 import {chocaPilar} from './apoyos.js'
 const {sin,cos,abs,min,max,hypot,exp}=Math
 const listas=[cars,traffic],rodando=new Set(),plan=new Map()
+const volcando=new Set()
+const tmpEmpuje={d:0,nx:0,nz:0,tipo:0}
+const hitFijo={d:0,nx:0,nz:0,tipo:0,x:0,z:0,sinNormal:false}
+const antesFijo={d:0,nx:0,nz:0,tipo:0,x:0,z:0,sinNormal:false}
+const testFijo={d:0,nx:0,nz:0,tipo:0,x:0,z:0,sinNormal:false}
+const esquinas=[[-1,-1],[1,-1],[-1,1],[1,1]]
 // Semidimensiones en metros. En dos ruedas cuentan el manubrio y los
 // extremos de las llantas, incluido el espacio lateral para el piloto.
 const ancho=c=>c.ride?(c.tipo==='bike'?.34:.42):c.sport?.99:c.semiancho?c.semiancho*c.obj.scale.x:c.taxi?.85:c.suv?.957:.917
@@ -14,20 +20,41 @@ const centro=c=>c.centroZ&&!c.sport?c.centroZ*c.obj.scale.z:0
 const apoyos=[0,1,-1,.5,-.5]
 // A la ciclovía no se entra con motor. Quien ya estaba adentro cuando abrió puede salir.
 const cerrada=(c,x,z)=>cierre.dentro&&c.tipo!=='bike'&&(c.nivel||0)<1&&cierre.dentro(x,z)&&!cierre.dentro(c.x,c.z)
-function fijo(c,x,z,a,piso){
+function fijo(c,x,z,a,piso,salida=null){
+ if(salida){salida.d=0;salida.nx=0;salida.nz=0;salida.tipo=0;salida.x=0;salida.z=0;salida.sinNormal=false}
+ let hubo=0
  const nivel=c.nivel||0
- if(piso&&!piso.permiteAuto(x,z,a,c))return 1
- if(cierre.gente&&c.tipo==='bike'&&nivel<1&&chocaCuerpo(x,z,.42,c.x,c.z))return 1
- const r=ancho(c)-.018,l=largo(c)-r,u=sin(a)*l,v=-cos(a)*l
- x-=sin(a)*centro(c);z+=cos(a)*centro(c)
- for(const t of apoyos){
-  const X=x+t*u,Z=z+t*v
-  if(cerrada(c,X,Z))return 1
-  const hit=bloqueo(X,Z,r,c,true,nivel,true)
-  if(hit)return hit
-  if(chocaPilar(X,Z,r,nivel))return 1
+ if(piso&&!piso.permiteAuto(x,z,a,c)){if(!salida)return 1;salida.sinNormal=true;hubo=1}
+ if(cierre.gente&&c.tipo==='bike'&&nivel<1&&chocaCuerpo(x,z,.42,c.x,c.z)){if(!salida)return 1;salida.sinNormal=true;hubo=1}
+ const ca=cos(a),sa=sin(a)
+ const w=ancho(c),lt=largo(c),r=w-.018,l=lt-r,u=sa*l,v=-ca*l
+ const cx=x-sa*centro(c),cz=z+ca*centro(c)
+ function sonda(X,Z,rad){
+  if(cerrada(c,X,Z)){if(!salida)return 1;salida.sinNormal=true;hubo=1;return 0}
+  const hit=salida?bloqueo(X,Z,rad,c,true,nivel,true,null,false,tmpEmpuje):bloqueo(X,Z,rad,c,true,nivel,true)
+  if(hit===2)return 2
+  if(hit){
+   if(!salida)return 1
+   hubo=1
+   if(tmpEmpuje.d>salida.d){salida.d=tmpEmpuje.d;salida.nx=tmpEmpuje.nx;salida.nz=tmpEmpuje.nz;salida.tipo=tmpEmpuje.tipo;salida.x=X;salida.z=Z}
+   else if(!tmpEmpuje.d)salida.sinNormal=true
+   return 0
+  }
+  if(chocaPilar(X,Z,rad,nivel)){if(!salida)return 1;hubo=1;salida.sinNormal=true}
+  return 0
  }
- return 0
+ for(const t of apoyos){
+  const res=sonda(cx+t*u,cz+t*v,r)
+  if(res)return res
+ }
+ if(!c.ride&&!c.tm){
+  const rc=min(.32,w*.4),ox=max(0,w-rc-.04),oz=max(0,lt-rc-.04)
+  for(const [sx,sz] of esquinas){
+   const res=sonda(cx+sx*ox*ca+sz*oz*sa,cz+sx*ox*sa-sz*oz*ca,rc)
+   if(res)return res
+  }
+ }
+ return hubo
 }
 // Rectángulos orientados. El eje con menor solape da la normal de contacto.
 // Los cuatro ejes son necesarios cuando se empuja el costado de otro carro.
@@ -75,42 +102,130 @@ function probar(c,x,z,a,piso,vel,conductor,origen){
   const avance=hypot(x-c.x,z-c.z)
   const frontal=avance>0?min(1,((x-c.x)*nx+(z-c.z)*nz)/avance):0
   const fuerza=max(0,vel*frontal)
-  const destino={x:X+nx*distancia,z:Z+nz*distancia,nx,nz,fuerza}
+  const destino={x:X+nx*distancia,z:Z+nz*distancia,nx,nz,fuerza,origen:c}
   plan.set(q,destino)
   const error=probar(q,destino.x,destino.z,q.a,piso,fuerza*.73,conductor,c)
   if(error)return error
  }
  return 0
 }
+const puedeVolcar=c=>!!c&&!c.ride&&!c.tm&&!c.bus&&!c.avion
+const estabilidad=c=>c.sport?1.22:(c.suv||c.especial||c.semilargo&&c.semilargo>2.6)?.82:1
+function volcarAuto(c,lado,intensidad,vx=0,vz=0,giro=0){
+ if(!puedeVolcar(c)||c.volcado)return false
+ const dir=lado>=0?1:-1,f=max(0,min(1.5,intensidad)),vm=hypot(vx,vz)
+ if(vm>11){const k=11/vm;vx*=k;vz*=k}
+ c.volcado={ang:0,vel:dir*(4.4+f*3.4),cab:0,vcab:dir*(.5+f*.7),y:0,vy:1.5+f*1.6,giro,quieto:false,t:0,enderezando:0}
+ c.desplazado=true;c.bahia=false;c.marcha=0;c.vxGolpe=vx;c.vzGolpe=vz
+ rodando.delete(c);volcando.add(c)
+ return true
+}
 function aplicar(){
  let fuerza=0
  for(const [q,d] of plan){
   const previo=(q.vxGolpe||0)*d.nx+(q.vzGolpe||0)*d.nz
-  fuerza=max(fuerza,d.fuerza-previo)
+  const choque=d.fuerza-previo
+  fuerza=max(fuerza,choque)
   q.desplazado=true;q.bahia=false;q.marcha=0
   const impulso=max(0,min(12,d.fuerza*(q.suv?.63:.74))-previo)
   q.vxGolpe=(q.vxGolpe||0)+d.nx*impulso
   q.vzGolpe=(q.vzGolpe||0)+d.nz*impulso
   ubicarAuto(q,d.x,d.z,q.a)
-  rodando.add(q)
+  const estQ=estabilidad(q),latQ=d.nx*cos(q.a)+d.nz*sin(q.a),impLat=choque*abs(latQ)
+  if(puedeVolcar(q)&&!q.volcado&&abs(latQ)>.42&&impLat>=9.5*estQ){
+   volcarAuto(q,latQ>=0?-1:1,(impLat-9.5*estQ)/7.5,q.vxGolpe,q.vzGolpe,latQ*1.4)
+  }else rodando.add(q)
  }
  return fuerza
 }
 export function detenerGolpe(q){
  rodando.delete(q);q.vxGolpe=q.vzGolpe=0
 }
-export function inercia(dt,p,piso){
- if(!rodando.size)return
- for(const q of [...rodando]){
+export function inercia(dt,p,piso,giroEntrada=0){
+ if(rodando.size)for(const q of [...rodando]){
   const v=hypot(q.vxGolpe,q.vzGolpe)
   if(!q.desplazado||q===p.seat||v<.12||!listas.some(l=>l.includes(q))){detenerGolpe(q);continue}
   const x=q.x+dt*q.vxGolpe,z=q.z+dt*q.vzGolpe
   plan.clear()
-  if(probar(q,x,z,q.a,piso,v,p.seat,null)){detenerGolpe(q);continue}
+  const hit=probar(q,x,z,q.a,piso,v,p.seat,null)
+  if(hit){
+   if(hit===1&&v>9.5*estabilidad(q)){
+    const lat=(q.vxGolpe*cos(q.a)+q.vzGolpe*sin(q.a))/v
+    if(puedeVolcar(q)&&!q.volcado&&abs(lat)>.45){
+     volcarAuto(q,lat>=0?-1:1,(v-9.5*estabilidad(q))/7,q.vxGolpe*.35,q.vzGolpe*.35,lat*1.2)
+     continue
+    }
+   }
+   detenerGolpe(q);continue
+  }
   aplicar()
   ubicarAuto(q,x,z,q.a)
   const friccion=exp(-dt*(plan.size?3.2:1.1))*max(0,1-1.7*dt/v)
   q.vxGolpe*=friccion;q.vzGolpe*=friccion
+ }
+ if(p.seat?.volcado){
+  if(p.seat.volcado.quieto&&abs(giroEntrada)>.2){p.seat.volcado.enderezando=1;p.seat.volcado.quieto=false}
+  if(!p.seat.volcado.quieto)volcando.add(p.seat)
+ }
+ if(!volcando.size)return
+ for(const q of [...volcando]){
+  const v=q.volcado
+  if(!v||!listas.some(l=>l.includes(q))){volcando.delete(q);continue}
+  if(v.enderezando>0){
+   v.ang=Math.atan2(sin(v.ang),cos(v.ang))
+   const paso=5.2*dt
+   if(abs(v.ang)<=paso)v.ang=0
+   else v.ang-=Math.sign(v.ang)*paso
+   v.y=.22*sin(min(1,abs(v.ang)/Math.PI)*Math.PI)
+   if(fijo(q,q.x,q.z,q.a,piso,testFijo)===1&&testFijo.d>0){
+    const emp=min(testFijo.d+.01,2.5*dt),nx=q.x+testFijo.nx*emp,nz=q.z+testFijo.nz*emp,dAntes=testFijo.d
+    if(!fijo(q,nx,nz,q.a,piso,testFijo)||testFijo.d<dAntes-.0001){q.x=nx;q.z=nz}
+   }
+   if(q===p.seat){p.x=q.x;p.z=q.z;p.a=q.a}
+   if(abs(v.ang)<=.03){q.volcado=null;volcando.delete(q);q.vxGolpe=q.vzGolpe=0}
+   if(typeof ubicarAuto==='function')ubicarAuto(q,q.x,q.z,q.a)
+   continue
+  }
+  v.t+=dt
+  const vx=q.vxGolpe||0,vz=q.vzGolpe||0,velH=hypot(vx,vz)
+  if(velH>.05){
+   const nx=q.x+dt*vx,nz=q.z+dt*vz
+   plan.clear()
+   const hit=probar(q,nx,nz,q.a,piso,velH,q===p.seat?q:p.seat,null)
+   if(hit){
+    q.vxGolpe=-vx*.2;q.vzGolpe=-vz*.2
+    if(q===p.seat&&hit===1)p.impacto=max(p.impacto||0,min(6.5,velH*.8))
+   }else{
+    if(plan.size)aplicar()
+    q.x=nx;q.z=nz
+    const fric=exp(-dt*(v.y>.02?.6:2.3))
+    q.vxGolpe=vx*fric;q.vzGolpe=vz*fric
+   }
+  }
+  if(abs(v.giro)>1e-3){
+   const na=q.a+v.giro*dt
+   if(!fijo(q,q.x,q.z,na,piso))q.a=na
+   v.giro*=exp(-dt*2.8)
+  }
+  v.vy-=14.5*dt;v.y+=v.vy*dt
+  if(v.y<=0){
+   v.y=0
+   if(v.vy<-1.1){
+    if(q===p.seat)p.impacto=max(p.impacto||0,min(6.5,abs(v.vy)*1.5))
+    v.vy=-v.vy*.22
+   }else v.vy=0
+  }
+  v.vel+=-9.5*sin(4*v.ang)*dt
+  v.vel*=exp(-dt*(v.y>.02?.55:2.7))
+  v.ang+=v.vel*dt
+  v.vcab+=-24*v.cab*dt;v.vcab*=exp(-dt*5);v.cab+=v.vcab*dt
+  if(q===p.seat){p.x=q.x;p.z=q.z;p.a=q.a}
+  if(v.t>.35&&v.y===0&&abs(v.vel)<.16&&abs(sin(4*v.ang))<.12&&hypot(q.vxGolpe||0,q.vzGolpe||0)<.2||v.t>5){
+   const meta=Math.round(v.ang/(Math.PI/2))*(Math.PI/2),norm=Math.atan2(sin(meta),cos(meta))
+   if(abs(norm)<.1){q.volcado=null;volcando.delete(q);q.vxGolpe=q.vzGolpe=0}
+   else{v.ang=norm;v.vel=v.cab=v.vcab=v.y=v.vy=v.giro=0;v.quieto=true;q.vxGolpe=q.vzGolpe=0;volcando.delete(q)}
+  }
+  if(typeof ubicarAuto==='function')ubicarAuto(q,q.x,q.z,q.a)
  }
 }
 // Sólo para el carro conducido. Los demás vehículos conservan las reglas
@@ -223,9 +338,99 @@ export function conducir(p,x,z,a,piso,dt){
  if(p.v===0)return 0
  plan.clear()
  const v=abs(p.v),hit=probar(c,x,z,a,piso,v,c,null)
- if(hit){
-  if(hit===1)p.impacto=max(p.impacto||0,v)
-  return hit
+ if(hit===2)return 2
+ if(hit===1){
+  if(plan.size){
+   p.impacto=max(p.impacto||0,v)
+   let maxFuerza=0,maxLat=0,lado=1
+   for(const [q,d] of plan){
+    const estQ=estabilidad(q),latQ=d.nx*cos(q.a)+d.nz*sin(q.a),impLat=d.fuerza*abs(latQ)
+    if(puedeVolcar(q)&&!q.volcado&&abs(latQ)>.42&&impLat>=9.5*estQ){
+     volcarAuto(q,latQ>=0?-1:1,(impLat-9.5*estQ)/7.5,d.nx*2.5,d.nz*2.5,latQ*1.2)
+    }
+    if(d.origen===c){
+     maxFuerza=max(maxFuerza,d.fuerza)
+     const lc=d.nx*cos(c.a)+d.nz*sin(c.a)
+     if(abs(lc)>abs(maxLat)){maxLat=lc;lado=lc>=0?1:-1}
+    }
+   }
+   const estC=estabilidad(c)
+   if(puedeVolcar(c)&&!c.volcado&&(maxFuerza>=15.5*estC&&abs(maxLat)>.35||maxFuerza>=12.5*estC&&abs(p.balance||0)>4.2)){
+    const l=(abs(p.balance||0)>3.5?Math.sign(p.balance):lado)||1
+    const vx0=sin(c.a)*p.v,vz0=-cos(c.a)*p.v
+    volcarAuto(c,l,max(.2,(maxFuerza-11*estC)/8),vx0*.35,vz0*.35,l*1.4)
+    p.v=0
+   }
+   return 1
+  }
+  const hf=fijo(c,x,z,a,piso,hitFijo),ha=fijo(c,c.x,c.z,c.a,piso,antesFijo)
+  // Destrabe: si el vehículo ya estaba encajado, permitir salir o empujarlo afuera.
+  if(ha===1&&antesFijo.d>0){
+   if(hf===1&&hitFijo.d>0&&hitFijo.d<antesFijo.d-.001){
+    p.x=x;p.z=z;p.a=a;p.v*=.85
+    return -1
+   }
+   const push=min(.45,antesFijo.d+.02),px=c.x+antesFijo.nx*push,pz=c.z+antesFijo.nz*push
+   plan.clear()
+   if(!probar(c,px,pz,c.a,piso,0,c,null)||fijo(c,px,pz,c.a,piso,testFijo)===1&&testFijo.d<antesFijo.d-.001){
+    p.x=px;p.z=pz;p.a=c.a;p.v*=.5
+    return -1
+   }
+  }
+  // Choque nuevo con normal fija.
+  if(hitFijo.d>0){
+   const dx=x-c.x,dz=z-c.z,ds=hypot(dx,dz)
+   let nx=hitFijo.nx,nz=hitFijo.nz
+   // Evitar atravesar muros delgados (segmentos de walls) en un paso largo.
+   if(ha===0&&ds>1e-6&&dx*nx+dz*nz>0){nx=-nx;nz=-nz}
+   const vn=ds>1e-6?max(0,-(dx*nx+dz*nz)/ds):1
+   p.impacto=max(p.impacto||0,v*(vn>.05?vn:.5))
+   const est=estabilidad(c),lat=nx*cos(c.a)+nz*sin(c.a)
+   if(puedeVolcar(c)&&!c.volcado&&(hitFijo.tipo===1&&v>=13.5*est||v>=15*est&&abs(lat)>.32&&vn>.25||v>=11.5*est&&abs(p.balance||0)>4)){
+    const lado=abs(p.balance||0)>3.5?(p.balance>=0?1:-1):abs(lat)>.15?(lat>=0?-1:1):((hitFijo.x-c.x)*cos(c.a)+(hitFijo.z-c.z)*sin(c.a)>=0?1:-1)
+    const vx0=sin(c.a)*p.v,vz0=-cos(c.a)*p.v,intoV=min(0,vx0*nx+vz0*nz)
+    const svx=(vx0-intoV*nx)*.65+nx*1.4,svz=(vz0-intoV*nz)*.65+nz*1.4
+    volcarAuto(c,lado,max(.2,(v-11*est)/9),svx,svz,lado*(1.2+max(.2,(v-11*est)/9)))
+    p.impacto=max(p.impacto||0,v);p.v=0
+    return 1
+   }
+   // Deslizamiento tangencial al rozar en ángulo.
+   if(vn<.94&&ds>1e-6){
+    const sep=min(.25,hitFijo.d+.008),sx=x+nx*sep,sz=z+nz*sep
+    let sa=null
+    plan.clear()
+    if(!probar(c,sx,sz,a,piso,v,c,null))sa=a
+    else{plan.clear();if(!probar(c,sx,sz,c.a,piso,v,c,null))sa=c.a}
+    if(sa!==null){
+     if(plan.size)aplicar()
+     if(!c.contacto)p.v*=Math.sqrt(max(0,1-vn*vn))
+     p.v*=exp(-dt*2.4)
+     c.contacto=.22
+     if(abs(p.v)<.35)p.v=0
+     p.x=sx;p.z=sz;p.a=sa
+     impactoUrbano(p,sx,sz,sa,dt)
+     return -1
+    }
+   }
+   return 1
+  }
+  // Choque fijo sin normal (p. ej. chocaPilar o permiteAuto).
+  p.impacto=max(p.impacto||0,v)
+  if(puedeVolcar(c)&&!c.volcado&&v>=14.5*estabilidad(c)){
+   const lado=(p.balance||p.steer||1)>=0?1:-1
+   volcarAuto(c,lado,max(.2,(v-11*estabilidad(c))/9),0,0,lado*1.2)
+   p.v=0
+   return 1
+  }
+  for(const [sx,sz] of [[x,c.z],[c.x,z]]){
+   plan.clear()
+   if(!probar(c,sx,sz,c.a,piso,v,c,null)){
+    if(plan.size)aplicar()
+    p.x=sx;p.z=sz;p.a=c.a;p.v*=.7
+    return -1
+   }
+  }
+  return 1
  }
  if(plan.size){
   const fuerza=aplicar()
@@ -235,6 +440,22 @@ export function conducir(p,x,z,a,piso,dt){
   if(!c.contacto)p.v*=1-min(.48,.32*fuerza/max(.1,v))
   p.v*=exp(-dt*min(1.75,.43*plan.size))
   c.contacto=.22
+  if(puedeVolcar(c)&&!c.volcado){
+   let maxLat=0,lado=1
+   for(const [q,d] of plan){
+    if(d.origen===c){
+     const lc=d.nx*cos(c.a)+d.nz*sin(c.a)
+     if(abs(lc)>abs(maxLat)){maxLat=lc;lado=lc>=0?1:-1}
+    }
+   }
+   const estC=estabilidad(c)
+   if(fuerza>=15.5*estC&&abs(maxLat)>.35||fuerza>=12.5*estC&&abs(p.balance||0)>4.2){
+    const l=(abs(p.balance||0)>3.5?Math.sign(p.balance):lado)||1
+    const vx0=sin(c.a)*p.v,vz0=-cos(c.a)*p.v
+    volcarAuto(c,l,max(.2,(fuerza-11*estC)/8),vx0*.5,vz0*.5,l*1.4)
+    p.v=0
+   }
+  }
  }else c.contacto=max(0,(c.contacto||0)-dt)
  impactoUrbano(p,x,z,a,dt)
  return 0

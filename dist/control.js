@@ -25,7 +25,7 @@ export function reset(){
  cars.forEach((q,i)=>{
   detenerGolpe(q)
   const [x,z,a,bahia]=places[i]
-  Object.assign(q,{bahia,salud:100,desplazado:false,contacto:0,apoyo:0,inclinacionVial:undefined})
+  Object.assign(q,{bahia,salud:100,desplazado:false,contacto:0,apoyo:0,inclinacionVial:undefined,volcado:null})
   if(q.pool){q.obj.visible=false;return}
   ubicarAuto(q,x,z,a);q.obj.visible=true
  })
@@ -116,8 +116,9 @@ export function enter(piso,alTomar){
   return ''
  }
  if(c){
+  if(c.volcado&&!c.volcado.quieto)return 'Espera a que el carro se detenga'
   if(abs(p.v)>1.05)return 'Frena para poder bajar'
-  const puertas=c.tm?[6.69,4.35,1.76,8.5]:c.bus?[c.bus.puerta,0,-2,2]:c.ride?[0,-.5,.5,-1,1]:[0,-1,1,-2,2]
+  const puertas=c.tm?[6.69,4.35,1.76,8.5]:c.bus?[c.bus.puerta,0,-2,2]:c.ride?[0,-.5,.5,-1,1]:c.volcado?[0,-1,1,-2,2,-2.8,2.8]:[0,-1,1,-2,2]
   for(const side of c.bus?[1,-1]:[-1,1])for(const d of puertas){
    let x=c.x+side*(c.ride?.85:c.tm||c.bus?2.04:1.72)*cos(c.a)+d*sin(c.a),z=c.z+side*(c.ride?.85:c.tm||c.bus?2.04:1.72)*sin(c.a)-d*cos(c.a)
    if(blocked(x,z,.31,null,true,c.nivel||0)||piso&&!piso.permiteAuto(x,z,c.a,c))continue
@@ -127,6 +128,13 @@ export function enter(piso,alTomar){
    else if(!c.ride)ubicarAuto(c,c.x,c.z,c.a)
    c.obj.visible=true
    Object.assign(p,{seat:null,x,z,a:c.a-side*1.21,pitch:-.12,v:0,steer:0,aim:0})
+   return ''
+  }
+  if(c.volcado)for(const d of [3.1,-3.1]){
+   const x=c.x+d*sin(c.a),z=c.z-d*cos(c.a)
+   if(blocked(x,z,.31,null,true,c.nivel||0)||piso&&!piso.permiteAuto(x,z,c.a,c))continue
+   soltar(p);p.vehiculoPrevio=null;ubicarAuto(c,c.x,c.z,c.a);c.obj.visible=true
+   Object.assign(p,{seat:null,x,z,a:c.a,pitch:-.12,v:0,steer:0,aim:0})
    return ''
   }
   return 'Acércate a un espacio libre'
@@ -160,6 +168,7 @@ export function enter(piso,alTomar){
   alTomar?.(c.x,c.z,c.a,c.nivel||0)
  }
  detenerGolpe(c);c.bahia=false;c.contacto=0;c.desplazado=true
+ if(c.volcado){c.volcado.enderezando=1;c.volcado.quieto=false}
  Object.assign(p,{seat:c,x:c.x,z:c.z,a:c.a,pitch:0,steer:0,aim:0,v:0})
  ubicarAuto(c,c.x,c.z,c.a)
  return ''
@@ -231,9 +240,10 @@ function rendimiento(c){
 export function step(dt,f,s,brake,run,piso,marcha){
  let p=actor,c=p.seat,hit=0
  if(c?.avion)return c.paso(dt)
- inercia(dt,p,piso)
+ inercia(dt,p,piso,s)
  if(c){
   if(c.ride)c.nivel=piso?.offset||0
+  if(c.volcado){p.v=0;soltar(p);return 0}
   if(c.salud===0){f=0;brake=true}
   if(p.vehiculoPrevio!==c){soltar(p);p.vehiculoPrevio=c}
   const giro=dinamica(p,c,dt,f,s,brake),a=p.a+giro
@@ -247,10 +257,10 @@ export function step(dt,f,s,brake,run,piso,marcha){
    return hit
   }
   hit=c.ride&&p.movilidad?.invade(c,x,z,a)?1:conducir(p,x,z,a,piso,dt)
-  if(hit){p.v=0;soltar(p);ubicarAuto(c,p.x,p.z,p.a)}
+  if(hit>0){p.v=0;soltar(p);ubicarAuto(c,p.x,p.z,p.a)}
   else{
-   p.x=x;p.z=z;p.a=a
-   if(c.ride){c.x=x;c.z=z;c.a=a;poseRide(c)}else ubicarAuto(c,x,z,a)
+   if(!hit){p.x=x;p.z=z;p.a=a}
+   if(c.ride){c.x=p.x;c.z=p.z;c.a=p.a;poseRide(c)}else ubicarAuto(c,p.x,p.z,p.a)
    // ubicarAuto restablece la rasante en cada paso. Nunca realimentar
    // la suspensión visual al cálculo de gravedad ni al de colisiones.
    if(c.inclinacionVial==null)c.inclinacionVial=c.obj.rotation.x
@@ -293,5 +303,5 @@ export function step(dt,f,s,brake,run,piso,marcha){
   p.height+=(target-p.height)*(1-Math.exp(-14*dt))
   marcha?.terminar()
  }
- return hit
+ return hit>0?hit:0
 }

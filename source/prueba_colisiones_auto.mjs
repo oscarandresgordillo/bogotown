@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict'
+import {copyFile, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+
+const base = new URL('../dist/', import.meta.url)
+const tmp = await mkdtemp(join(tmpdir(), 'bogotown-colisiones-'))
+
+try {
+  // Preparar entorno aislado con espacio.js, choques.js y control.js reales.
+  await Promise.all([
+    ...['espacio.js', 'choques.js', 'control.js', 'carriles.js', 'calzadaCerrada.js'].map(nombre =>
+      copyFile(new URL(nombre, base), join(tmp, nombre))
+    ),
+    writeFile(join(tmp, 'package.json'), '{"type":"module"}'),
+    writeFile(join(tmp, 'barrio.js'), 'export const walls=[],obstacles=[]; export const nearRoad=()=>[99,"Bogotá"]'),
+    writeFile(join(tmp, 'autoNorte.js'), 'export const obstaculosAutoNorte=()=>{}'),
+    writeFile(join(tmp, 'autoSur.js'), 'export const obstaculosAutoSur=()=>{}'),
+    writeFile(join(tmp, 'patioLiceo.js'), 'export const obstaculosLiceo=()=>{}'),
+    writeFile(join(tmp, 'estacion69.js'), 'export const idEstacion=-1,obstaculosEstacion=()=>{}'),
+    writeFile(join(tmp, 'obras.js'), 'export const obstaculosObras=()=>{}'),
+    writeFile(join(tmp, 'eje93.js'), 'export const obstaculosEje93=()=>{}'),
+    writeFile(join(tmp, 'parque.js'), 'export const obstaculosParque=()=>{}'),
+    writeFile(join(tmp, 'torres.js'), 'export const obstaculosTorres=()=>{}'),
+    writeFile(join(tmp, 'metro.js'), 'export const obstaculosMetro=()=>{}'),
+    writeFile(join(tmp, 'hundido.js'), 'export const hueco94=()=>false,offset94=()=>0,permite94=()=>true'),
+    writeFile(join(tmp, 'desniveles.js'), 'export const excavado=()=>false,offsetPaso=()=>0,permitePaso=()=>true'),
+    writeFile(join(tmp, 'apoyos.js'), 'export const chocaPilar=()=>false'),
+    writeFile(join(tmp, 'sedes.js'), `
+      export const obstaculosAndino=()=>{},obstaculosUnilago=()=>{},obstaculosNoroccidente=()=>{}
+      export const solidosNorte=null,huellaHacienda=null,murosSector=()=>null,pasarPorPatio=()=>false,pisoMuelle=null
+      export const apoyoMonumento=()=>0,apoyoRosa=()=>0,apoyoAndino=()=>0,apoyoUnilago=()=>0,apoyoNoroccidente=()=>0,apoyoSantaAna=()=>0
+    `),
+    writeFile(join(tmp, 'cars.js'), `
+      export const cars=[],traffic=[]
+      export function ubicarAuto(c,x,z,a){
+        c.x=x;c.z=z;c.a=a
+        const escala=c.obj.scale
+        let y=.187
+        let rx=0,rz=0
+        if(c.volcado){
+          const v=c.volcado,ang=v.ang,sa=Math.abs(Math.sin(ang)),ca=Math.cos(ang)
+          const w=c.contorno?.ancho??(c.sport?.99:c.suv?.957:.917)
+          const alto=c.techo?c.techo*escala.y:c.sport?1.29:c.suv?1.71:1.45
+          y+=Math.max(w*sa,w*.8*sa-alto*ca)+(v.y||0)
+          rx+=v.cab||0
+          rz+=ang
+        }
+        c.obj.position.set(x,y,z)
+        c.obj.rotation.set(rx,-a,rz,'YXZ')
+      }
+    `),
+    writeFile(join(tmp, 'rides.js'), 'export const rides=[]; export const pose=()=>{},devolverPiloto=()=>{}')
+  ])
+
+  const importar = nombre => import(pathToFileURL(join(tmp, nombre + '.js')))
+  const [espacio, barrio, carsMod, choques, control] = await Promise.all(
+    ['espacio', 'barrio', 'cars', 'choques', 'control'].map(importar)
+  )
+  const {bloqueo, registrar} = espacio
+  const {cars, traffic, ubicarAuto} = carsMod
+  const {conducir, inercia} = choques
+  const {actor, enter, step} = control
+
+  const crearAuto = (lista, x, z, a = 0, extra = {}) => {
+    const obj = {
+      visible: true,
+      scale: {x: 1, y: 1, z: 1},
+      position: {x, y: .187, z, set(px, py, pz) { this.x = px; this.y = py; this.z = pz }},
+      rotation: {x: 0, y: -a, z: 0, set(rx, ry, rz) { this.x = rx; this.y = ry; this.z = rz }}
+    }
+    const c = {x, z, a, obj, salud: 100, desplazado: false, volcado: null, ...extra}
+    lista.push(c)
+    ubicarAuto(c, x, z, a)
+    return c
+  }
+  const piso = {offset: 0, permiteAuto: () => true}
+
+  // Registrar celda 0_0 ([-128,128] x [-243,13]) con un árbol, un edificio y un muro delgado.
+  barrio.walls.push([-15, -130, -15, -100, 30])
+  registrar('0_0', [
+    [],
+    [[1, 0, 0, [[20, -120], [30, -120], [30, -110], [20, -110]]]],
+    [],
+    [[10, -100, 14]]
+  ])
+
+  // 1. Normales y penetración en espacio.js
+  const empuje = {d: 0, nx: 0, nz: 0, tipo: 0}
+  assert.equal(bloqueo(0, -115, .9, null, false, 0, true, null, false, empuje), 0)
+  assert.equal(empuje.d, 0)
+
+  // Árbol (círculo) en (10, -100), radio = 14 * 0.018 = 0.252
+  assert.equal(bloqueo(10.6, -100, .9, null, false, 0, true), 1)
+  assert.equal(bloqueo(10.6, -100, .9, null, false, 0, true, null, false, empuje), 1)
+  assert.equal(empuje.tipo, 1)
+  assert.ok(Math.abs(empuje.d - (.252 + .9 - .6)) < .01)
+  assert.ok(empuje.nx > .99 && Math.abs(empuje.nz) < .01)
+
+  // Muro delgado (segmento) en x = -15
+  assert.equal(bloqueo(-14.5, -115, .9, null, false, 0, true, null, false, empuje), 1)
+  assert.equal(empuje.tipo, 2)
+  assert.ok(Math.abs(empuje.d - .4) < .01)
+  assert.ok(empuje.nx > .99 && Math.abs(empuje.nz) < .01)
+
+  // Edificio (polígono) tocando borde izquierdo x = 20
+  assert.equal(bloqueo(19.4, -115, .9, null, false, 0, true, null, false, empuje), 1)
+  assert.equal(empuje.tipo, 2)
+  assert.ok(Math.abs(empuje.d - .3) < .01)
+  assert.ok(empuje.nx < -.99 && Math.abs(empuje.nz) < .01)
+
+  // Edificio (polígono) con centro adentro
+  assert.equal(bloqueo(22, -115, .9, null, false, 0, true, null, false, empuje), 1)
+  assert.equal(empuje.tipo, 2)
+  assert.ok(Math.abs(empuje.d - 2.9) < .01)
+  assert.ok(empuje.nx < -.99 && Math.abs(empuje.nz) < .01)
+
+  // 2. Esquinas del parachoques detectan un árbol fuera de la cápsula del eje
+  registrar('0_0', [
+    [],
+    [[1, 0, 0, [[20, -120], [30, -120], [30, -110], [20, -110]]]],
+    [],
+    [[10, -100, 14], [.85, -117.35, 14]]
+  ])
+  const cEsq = crearAuto(cars, 0, -114.8, 0)
+  const pEsq = {seat: cEsq, v: 5, x: 0, z: -114.8, a: 0, impacto: 0}
+  const hEsq = conducir(pEsq, 0, -115.05, 0, piso, .016)
+  assert.notEqual(hEsq, 0, 'La esquina delantera debe detectar el árbol (no atravesarlo)')
+  if (hEsq === -1) assert.ok(pEsq.v < 5 && pEsq.x < 0, 'Al rozar con la esquina el carro se desvía y frena')
+
+  // Restaurar celda sin el árbol de esquina para el resto de pruebas
+  registrar('0_0', [
+    [],
+    [[1, 0, 0, [[20, -120], [30, -120], [30, -110], [20, -110]]]],
+    [],
+    [[10, -100, 14]]
+  ])
+
+  // 3. Deslizamiento tangencial al rozar muro en ángulo (~30°)
+  const aMuro = -Math.PI / 6
+  const cDes = crearAuto(cars, -13.2, -115, aMuro)
+  const pDes = {seat: cDes, v: 10, x: cDes.x, z: cDes.z, a: aMuro, impacto: 0}
+  let deslizo = false
+  for (let i = 0; i < 20; i++) {
+    const nx = pDes.x + Math.sin(pDes.a) * pDes.v * .016
+    const nz = pDes.z - Math.cos(pDes.a) * pDes.v * .016
+    const hit = conducir(pDes, nx, nz, pDes.a, piso, .016)
+    if (hit === -1) deslizo = true
+    else if (hit === 0) { pDes.x = nx; pDes.z = nz }
+    else { pDes.v = 0; break }
+    ubicarAuto(cDes, pDes.x, pDes.z, pDes.a)
+  }
+  assert.ok(deslizo, 'Rozar un muro en ángulo debe deslizar (-1)')
+  assert.ok(pDes.v > 0 && pDes.v < 10, 'El deslizamiento conserva velocidad tangencial reducida')
+  assert.ok(pDes.z < -116, 'El carro avanza a lo largo del muro')
+  assert.ok(pDes.x > -14.8, 'El carro no cruza el muro')
+
+  // 4. Destrabe cuando el carro empieza incrustado en edificio o árbol
+  const cTrap = crearAuto(cars, 19.4, -115, 0)
+  const pTrap = {seat: cTrap, v: 4, x: 19.4, z: -115, a: 0, impacto: 0}
+  for (let i = 0; i < 15; i++) {
+    const hit = conducir(pTrap, pTrap.x, pTrap.z - pTrap.v * .016, 0, piso, .016)
+    assert.ok(hit <= 0, 'El destrabe no debe dejar congelado el carro')
+    ubicarAuto(cTrap, pTrap.x, pTrap.z, pTrap.a)
+  }
+  assert.ok(pTrap.x < 19.09, 'El carro logra salir del borde del edificio')
+
+  const cTrapArbol = crearAuto(cars, 10.6, -100, 0)
+  const pTrapArbol = {seat: cTrapArbol, v: 3, x: 10.6, z: -100, a: 0, impacto: 0}
+  const hArbol = conducir(pTrapArbol, 10.6, -100 - .05, 0, piso, .016)
+  assert.equal(hArbol, -1)
+  assert.ok(pTrapArbol.z < -100, 'Si el movimiento reduce la penetración, permite salir')
+  ubicarAuto(cTrapArbol, 10.6, -100, 0)
+  Object.assign(pTrapArbol, {x: 10.6, z: -100, v: 3})
+  const hEmpuje = conducir(pTrapArbol, 10.55, -100, 0, piso, .016)
+  assert.equal(hEmpuje, -1)
+  assert.ok(pTrapArbol.x > 10.6, 'Si intenta meterse más, el destrabe lo empuja fuera del árbol')
+
+  // 5. Protección contra atravesar muro delgado (walls) en un paso largo
+  const cDelg = crearAuto(cars, -13.9, -115, -Math.PI / 2)
+  const pDelg = {seat: cDelg, v: 20, x: -13.9, z: -115, a: -Math.PI / 2, impacto: 0}
+  const hDelg = conducir(pDelg, -15.1, -115, -Math.PI / 2, piso, .05)
+  assert.equal(hDelg, 1, 'No debe atravesar el muro delgado al saltar su eje')
+  assert.ok(pDelg.x > -15, 'Permanece del lado correcto del muro')
+
+  // 6. Volcamiento: toque suave no vuelca; T-bone vuelca SUV antes que deportivo
+  cars.length = 0; traffic.length = 0
+  const golpeador = crearAuto(cars, -3.3, -135, Math.PI / 2)
+  const sedan = crearAuto(traffic, 0, -135, 0)
+  const pGolpe = {seat: golpeador, v: 6, x: golpeador.x, z: golpeador.z, a: golpeador.a, impacto: 0}
+  conducir(pGolpe, golpeador.x + .25, golpeador.z, golpeador.a, piso, .016)
+  assert.equal(sedan.volcado, null, 'Un toque suave (< 8 m/s) no vuelca el carro')
+
+  // SUV vs deportivo a 10 m/s lateral
+  cars.length = 0; traffic.length = 0
+  const embiste1 = crearAuto(cars, -3.3, -145, Math.PI / 2)
+  const suv = crearAuto(traffic, 0, -145, 0, {suv: true})
+  const pE1 = {seat: embiste1, v: 10, x: embiste1.x, z: embiste1.z, a: embiste1.a, impacto: 0}
+  assert.equal(conducir(pE1, embiste1.x + .25, embiste1.z, embiste1.a, piso, .016), 0)
+  assert.ok(suv.volcado, 'Una SUV debe volcarse ante un impacto lateral fuerte de 10 m/s')
+
+  for (let i = 0; i < 400 && suv.volcado && !suv.volcado.quieto; i++) inercia(.016, pE1, piso, 0)
+  assert.ok(suv.volcado?.quieto, 'La SUV se asienta de costado o boca arriba')
+  assert.ok(Math.abs(suv.volcado.ang) >= Math.PI / 2 - .01)
+  // Verificar que el pivote eleva el costado/techo por encima del asfalto
+  const esTecho = Math.abs(Math.abs(suv.volcado.ang) - Math.PI) < .2
+  if (esTecho) assert.ok(suv.obj.position.y - 1.71 >= .18, 'El techo no se hunde en el suelo')
+  else assert.ok(suv.obj.position.y - .957 >= .18, 'El costado no se hunde en el suelo')
+
+  cars.length = 0; traffic.length = 0
+  const embiste2 = crearAuto(cars, -3.3, -155, Math.PI / 2)
+  const deportivo = crearAuto(traffic, 0, -155, 0, {sport: true})
+  const pE2 = {seat: embiste2, v: 10, x: embiste2.x, z: embiste2.z, a: embiste2.a, impacto: 0}
+  conducir(pE2, embiste2.x + .25, embiste2.z, embiste2.a, piso, .016)
+  assert.equal(deportivo.volcado, null, 'Un deportivo es más estable y no vuelca con el mismo golpe de 10 m/s')
+
+  // 7. Choque fuerte contra árbol vuelca al jugador, bloquea conducción, impide salir rodando,
+  // permite bajar quieto y enderezar con dirección (A/D)
+  cars.length = 0; traffic.length = 0
+  const propio = crearAuto(cars, 10, -97.4, 0)
+  Object.assign(actor, {seat: propio, x: propio.x, z: propio.z, a: 0, v: 16, steer: 0, balance: 0, empuje: 0, arrastre: 0})
+  const hVuelco = conducir(actor, 10, -97.65, 0, piso, .016)
+  assert.equal(hVuelco, 1)
+  assert.ok(propio.volcado, 'Chocar fuerte contra un árbol debe volcar el carro del jugador')
+  assert.equal(enter(piso), 'Espera a que el carro se detenga', 'No se puede bajar mientras gira')
+  assert.equal(step(.016, 1, 0, false, false, piso), 0)
+  assert.equal(actor.v, 0, 'Conducción bloqueada mientras está volcado')
+
+  for (let i = 0; i < 400 && propio.volcado && !propio.volcado.quieto; i++) inercia(.016, actor, piso, 0)
+  assert.ok(propio.volcado?.quieto, 'El carro del jugador se asienta volcado')
+
+  // Verificar enderezado con dirección (s = 1)
+  for (let i = 0; i < 120 && propio.volcado; i++) inercia(.016, actor, piso, 1)
+  assert.equal(propio.volcado, null, 'Mantener dirección A/D endereza el carro')
+
+  // Verificar salida segura una vez volcado y quieto
+  propio.volcado = {ang: Math.PI / 2, vel: 0, cab: 0, vcab: 0, y: 0, vy: 0, giro: 0, quieto: true, t: 1, enderezando: 0}
+  assert.equal(enter(piso), '', 'Se puede bajar de un carro volcado y quieto')
+  assert.equal(actor.seat, null)
+
+  // Verificar que volver a subir a un carro volcado lo endereza
+  assert.equal(enter(piso), '')
+  assert.equal(propio.volcado.enderezando, 1)
+  for (let i = 0; i < 120 && propio.volcado; i++) inercia(.016, actor, piso, 0)
+  assert.equal(propio.volcado, null, 'Subir a un carro volcado lo endereza automáticamente')
+
+  console.log('Pruebas superadas: normales, esquinas, deslizamiento, destrabe, muro delgado y volcamiento.')
+} finally {
+  await rm(tmp, {recursive: true, force: true})
+}

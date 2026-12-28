@@ -244,7 +244,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
   return libres[0]
  }
  function colocar(c,L,r){
-  c.desplazado=false;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0;c.vuelco=null;c.bahia=false
+  c.desplazado=false;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0;c.vuelco=null;c.volcado=null;c.bahia=false
   if(r){
    c.salud=r.salud??100
    if(r.color!=null&&c.pintura?.color){if(c.repintar)c.repintar(r.color);else c.pintura.color.setHex(r.color)}
