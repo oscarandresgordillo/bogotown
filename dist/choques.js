@@ -28,7 +28,7 @@ function fijo(c,x,z,a,piso){
  for(const t of apoyos){
   const X=x+t*u,Z=z+t*v
   if(cerrada(c,X,Z))return 1
-  if(nivel>=0&&enPatioGasolinera(X,Z))continue
+  if(nivel>=0&&typeof enPatioGasolinera==='function'&&enPatioGasolinera(X,Z))continue
   const hit=bloqueo(X,Z,r,c,true,nivel,true)
   if(hit)return hit
   if(chocaPilar(X,Z,r,nivel))return 1
@@ -101,7 +101,7 @@ function aplicar(origen=null){
   q.vzGolpe=(q.vzGolpe||0)+d.nz*impulso
   ubicarAuto(q,d.x,d.z,q.a)
   rodando.add(q)
-  registrarChoqueConductor(q,{fuerza:d.fuerza,multiples,origenX:ox??d.x-d.nx*2,origenZ:oz??d.z-d.nz*2})
+  if(typeof registrarChoqueConductor==='function')registrarChoqueConductor(q,{fuerza:d.fuerza,multiples,origenX:ox??d.x-d.nx*2,origenZ:oz??d.z-d.nz*2})
  }
  return fuerza
 }
