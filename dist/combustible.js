@@ -7,8 +7,8 @@ import {doble,glifo} from './leyendas.js'
 export const PRECIO_LITRO=1000 // $1.000 COP por litro, equilibrado con la economía del juego
 export const MONTOS_TANQUEO=[10000,20000,30000,50000,70000,100000]
 const ESCALA_CONSUMO=16.5 // ~30% más duración de tanque manteniendo peso, motor y trancón
-const DISTANCIA_BOMBA=24
-const DISTANCIA_FUGA=30
+const DISTANCIA_BOMBA=3.8 // Centro a centro (~0.6–1.2 m del borde del surtidor)
+const DISTANCIA_FUGA=18
 const COLOR_BOMBA=0xf59e0b
 
 // Estaciones de servicio reales modeladas en la ciudad (coordenadas exactas x, z en metros).
@@ -294,10 +294,10 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  }
 
  // Isleros 3D en cada gasolinera usando el sistema existente de personajes.js.
- const isleros=gente?GASOLINERAS.map(d=>gente.crear({
+ const isleros=gente?GASOLINERAS.map(d=>Object.assign(gente.crear({
   ...d,modelo:0,color:COLOR_BOMBA,etiqueta:tr('Tanquear vehículo'),
   alHablar(){abrir(this)}
- })):[]
+ }),{bombaX:d.x,bombaZ:d.z})):[]
 
  let estacionActual=null
  let llenando=null
@@ -309,16 +309,19 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   e:cerrar,
   raton:true,
   enAuto:true,
-  alcance:DISTANCIA_BOMBA,
+  alcance:DISTANCIA_BOMBA+3,
   cerrar(){if(panelEl)panelEl.hidden=true;estacionActual=null}
  }
+
+ const radioBomba=c=>DISTANCIA_BOMBA+(c?.bus||c?.tm?1.6:0)
 
  function autoEnBomba(est){
   const c=p.seat||p.ultimoAuto
   if(!c)return null
   const spec=asegurarCombustible(c)
   if(!spec||spec.exento)return null
-  if(Math.hypot(c.x-est.x,c.z-est.z)>DISTANCIA_BOMBA)return null
+  const bx=est.bombaX??est.x,bz=est.bombaZ??est.z
+  if(Math.hypot(c.x-bx,c.z-bz)>radioBomba(c))return null
   return c
  }
 
@@ -523,10 +526,12 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  }
 
  function estacionCercana(){
+  const maxD=radioBomba(p.seat)
   for(const q of isleros){
-   const d=Math.hypot(q.x-p.x,q.z-p.z)
+   const bx=q.bombaX??q.x,bz=q.bombaZ??q.z
+   const d=Math.hypot(bx-p.x,bz-p.z)
    if(d<55&&!q.despejado)despejarIslero(q)
-   if(d<DISTANCIA_BOMBA)return q
+   if(d<maxD)return q
   }
   return null
  }
