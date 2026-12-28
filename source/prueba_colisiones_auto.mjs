@@ -236,20 +236,37 @@ try {
   assert.equal(picantoFrente.volcado, null, 'Un choque frontal plano no debe volcar al carro liviano')
   assert.ok(pradoFrente.sacudida && Math.hypot(pradoFrente.vxGolpe || 0, pradoFrente.vzGolpe || 0) > 0, 'El vehículo grande reacciona y se mueve al recibir el choque frontal')
 
-  // 7. Choque fuerte contra árbol vuelca al jugador, bloquea conducción, impide salir rodando,
-  // permite bajar quieto y enderezar orgánicamente con dirección (A/D)
+  // 7. Choque contra árbol a ~80 km/h (22.2 m/s): recto no vuelca; de refilón vuelca de costado de forma moderada,
+  // bloquea conducción, impide salir rodando, permite bajar quieto y enderezar orgánicamente con dirección (A/D).
   cars.length = 0; traffic.length = 0
   const propio = crearAuto(cars, 10, -97.4, 0)
-  Object.assign(actor, {seat: propio, x: propio.x, z: propio.z, a: 0, v: 16, steer: 0, balance: 0, empuje: 0, arrastre: 0})
-  const hVuelco = conducir(actor, 10, -97.65, 0, piso, .016)
+  Object.assign(actor, {seat: propio, x: propio.x, z: propio.z, a: 0, v: 22.2, steer: 0, balance: 0, empuje: 0, arrastre: 0})
+  const hRecto = conducir(actor, 10, -97.75, 0, piso, .016)
+  assert.equal(hRecto, 1)
+  assert.equal(propio.volcado, null, 'Un choque frontal recto a 80 km/h contra un árbol no debe volcar el carro')
+  assert.ok(propio.sacudida, 'Un choque frontal recto contra un árbol sí sacude la suspensión')
+
+  // 7b: Golpe descentrado (de refilón) a 80 km/h contra el mismo árbol
+  propio.sacudida = null
+  ubicarAuto(propio, 10.6, -97.4, 0)
+  Object.assign(actor, {seat: propio, x: propio.x, z: propio.z, a: 0, v: 22.2, steer: 0, balance: 0, empuje: 0, arrastre: 0})
+  const hVuelco = conducir(actor, 10.6, -97.75, 0, piso, .016)
   assert.equal(hVuelco, 1)
-  assert.ok(propio.volcado, 'Chocar fuerte contra un árbol debe volcar el carro del jugador')
+  assert.ok(propio.volcado, 'Chocar de refilón a 80 km/h contra un árbol puede volcar el carro')
+  assert.ok(Math.abs(propio.volcado.vel) < 5.0, `Velocidad angular moderada al volcar (${propio.volcado.vel})`)
+  assert.ok(propio.volcado.vy < 1.1, `Salto vertical moderado al volcar (${propio.volcado.vy})`)
   assert.equal(enter(piso), 'Espera a que el carro se detenga', 'No se puede bajar mientras gira')
   assert.equal(step(.016, 1, 0, false, false, piso), 0)
   assert.equal(actor.v, 0, 'Conducción bloqueada mientras está volcado')
 
-  for (let i = 0; i < 400 && propio.volcado && !propio.volcado.quieto; i++) inercia(.016, actor, piso, 0)
+  let maxY = 0
+  for (let i = 0; i < 400 && propio.volcado && !propio.volcado.quieto; i++) {
+    inercia(.016, actor, piso, 0)
+    if (propio.volcado) maxY = Math.max(maxY, propio.volcado.y)
+  }
   assert.ok(propio.volcado?.quieto, 'El carro del jugador se asienta volcado')
+  assert.ok(maxY < .08, `El carro se mantiene pegado al piso al volcar (maxY=${maxY})`)
+  assert.ok(Math.abs(Math.abs(propio.volcado.ang) - Math.PI / 2) < .05, `Queda volcado de costado a 90° sin dar varias vueltas (ang=${propio.volcado.ang})`)
 
   // Animación orgánica desde boca arriba (180°): soltar muy pronto devuelve al carro al techo.
   propio.volcado = {ang: Math.PI, vel: 0, cab: 0, vcab: 0, y: 0, vy: 0, giro: 0, quieto: true, t: 0, enderezando: 0, auto: false, dirEnderezar: 0}

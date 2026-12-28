@@ -148,9 +148,10 @@ function sacudirAuto(c,nx,nz,fuerza){
 }
 function volcarAuto(c,lado,intensidad,vx=0,vz=0,giro=0){
  if(!puedeVolcar(c)||c.volcado)return false
- const dir=lado>=0?1:-1,f=max(0,min(1.5,intensidad)),vm=hypot(vx,vz)
- if(vm>11){const k=11/vm;vx*=k;vz*=k}
- c.volcado={ang:0,vel:dir*(4.4+f*3.4),cab:0,vcab:dir*(.5+f*.7),y:0,vy:1.5+f*1.6,giro,quieto:false,t:0,enderezando:0,auto:false,dirEnderezar:0}
+ const dir=lado>=0?1:-1,f=max(0,min(1.25,intensidad)),vm=hypot(vx,vz)
+ if(vm>6.5){const k=6.5/vm;vx*=k;vz*=k}
+ const g=max(-1.1,min(1.1,giro))
+ c.volcado={ang:0,vel:dir*(3.9+f*2.6),cab:0,vcab:dir*(.22+f*.28),y:0,vy:.55+f*1.0,giro:g,quieto:false,t:0,enderezando:0,auto:false,dirEnderezar:0}
  c.desplazado=true;c.bahia=false;c.marcha=0;c.vxGolpe=vx;c.vzGolpe=vz;c.sacudida=null
  rodando.delete(c);sacudiendo.delete(c);volcando.add(c)
  return true
@@ -172,7 +173,7 @@ function aplicar(){
   ubicarAuto(q,d.x,d.z,q.a)
   const latQ=d.nx*cos(q.a)+d.nz*sin(q.a),impLat=choque*abs(latQ)*razonQ,umbral=umbralVuelcoLateral(q)
   if(puedeVolcar(q)&&!q.volcado&&abs(latQ)>.45&&impLat>=umbral){
-   volcarAuto(q,latQ>=0?-1:1,(impLat-umbral)/7.5,q.vxGolpe,q.vzGolpe,latQ*1.4)
+   volcarAuto(q,latQ>=0?-1:1,(impLat-umbral)/10,q.vxGolpe*.65,q.vzGolpe*.65,latQ*.75)
   }else rodando.add(q)
  }
  return fuerza
@@ -191,7 +192,7 @@ export function inercia(dt,p,piso,giroEntrada=0){
    if(hit===1&&v>9.5*cgEstabilidad(q)){
     const lat=(q.vxGolpe*cos(q.a)+q.vzGolpe*sin(q.a))/v
     if(puedeVolcar(q)&&!q.volcado&&abs(lat)>.45){
-     volcarAuto(q,lat>=0?-1:1,(v-9.5*cgEstabilidad(q))/7,q.vxGolpe*.35,q.vzGolpe*.35,lat*1.2)
+     volcarAuto(q,lat>=0?-1:1,(v-9.5*cgEstabilidad(q))/10,q.vxGolpe*.25,q.vzGolpe*.25,lat*.65)
      continue
     }
    }
@@ -265,25 +266,25 @@ export function inercia(dt,p,piso,giroEntrada=0){
    }else{
     if(plan.size)aplicar()
     q.x=nx;q.z=nz
-    const fric=exp(-dt*(v.y>.02?.6:2.3))
+    const fric=exp(-dt*(v.y>.02?1.2:3.2))
     q.vxGolpe=vx*fric;q.vzGolpe=vz*fric
    }
   }
   if(abs(v.giro)>1e-3){
    const na=q.a+v.giro*dt
    if(!fijo(q,q.x,q.z,na,piso))q.a=na
-   v.giro*=exp(-dt*2.8)
+   v.giro*=exp(-dt*3.8)
   }
   v.vy-=14.5*dt;v.y+=v.vy*dt
   if(v.y<=0){
    v.y=0
    if(v.vy<-1.1){
     if(q===p.seat)p.impacto=max(p.impacto||0,min(6.5,abs(v.vy)*1.5))
-    v.vy=-v.vy*.22
+    v.vy=-v.vy*.15
    }else v.vy=0
   }
-  v.vel+=-9.5*sin(4*v.ang)*dt
-  v.vel*=exp(-dt*(v.y>.02?.55:2.7))
+  v.vel+=-5.5*sin(4*v.ang)*dt
+  v.vel*=exp(-dt*(v.y>.02?1.25:2.25))
   v.ang+=v.vel*dt
   v.vcab+=-24*v.cab*dt;v.vcab*=exp(-dt*5);v.cab=max(-.14,min(.14,v.cab+v.vcab*dt))
   if(q===p.seat){p.x=q.x;p.z=q.z;p.a=q.a}
@@ -451,7 +452,8 @@ export function conducir(p,x,z,a,piso,dt){
    if(puedeVolcar(c)&&!c.volcado&&(abs(maxLat)>.48&&maxFuerza*razonC>=16.5*cgC||maxFuerza>=13*cgC&&abs(p.balance||0)>4.2)){
     const l=(abs(p.balance||0)>3.5?Math.sign(p.balance):lado)||1
     const vx0=sin(c.a)*p.v,vz0=-cos(c.a)*p.v
-    volcarAuto(c,l,max(.2,(maxFuerza*razonC-11*cgC)/8),vx0*.35,vz0*.35,l*1.4)
+    const fV=max(0,(maxFuerza*razonC-16.5*cgC)/10)
+    volcarAuto(c,l,fV,vx0*.25,vz0*.25,l*(.5+fV*.4))
     p.v=0
    }
    return 1
@@ -479,11 +481,18 @@ export function conducir(p,x,z,a,piso,dt){
    const vn=ds>1e-6?max(0,-(dx*nx+dz*nz)/ds):1
    p.impacto=max(p.impacto||0,v*(vn>.05?vn:.5))
    const est=cgEstabilidad(c),lat=nx*cos(c.a)+nz*sin(c.a)
-   if(puedeVolcar(c)&&!c.volcado&&(hitFijo.tipo===1&&v>=13.5*est||v>=15*est&&abs(lat)>.32&&vn>.25||v>=11.5*est&&abs(p.balance||0)>4)){
-    const lado=abs(p.balance||0)>3.5?(p.balance>=0?1:-1):abs(lat)>.15?(lat>=0?-1:1):((hitFijo.x-c.x)*cos(c.a)+(hitFijo.z-c.z)*sin(c.a)>=0?1:-1)
+   const desvio=(hitFijo.x-c.x)*cos(c.a)+(hitFijo.z-c.z)*sin(c.a)
+   const umbralArbol=20.5*est,umbralMuro=21*est,umbralDerrape=16.5*est
+   const vuelcoArbol=hitFijo.tipo===1&&vn>.3&&(abs(lat)>.36||abs(desvio)>.38)&&v>=umbralArbol
+   const vuelcoMuro=hitFijo.tipo!==1&&vn>.3&&abs(lat)>.38&&v>=umbralMuro
+   const vuelcoDerrape=vn>.25&&abs(p.balance||0)>4.5&&v>=umbralDerrape
+   if(puedeVolcar(c)&&!c.volcado&&(vuelcoArbol||vuelcoMuro||vuelcoDerrape)){
+    const umbral=vuelcoDerrape?umbralDerrape:vuelcoArbol?umbralArbol:umbralMuro
+    const intensidad=max(0,(v-umbral)/11)
+    const lado=abs(p.balance||0)>3.5?(p.balance>=0?1:-1):abs(lat)>.15?(lat>=0?-1:1):(desvio>=0?1:-1)
     const vx0=sin(c.a)*p.v,vz0=-cos(c.a)*p.v,intoV=min(0,vx0*nx+vz0*nz)
-    const svx=(vx0-intoV*nx)*.65+nx*1.4,svz=(vz0-intoV*nz)*.65+nz*1.4
-    volcarAuto(c,lado,max(.2,(v-11*est)/9),svx,svz,lado*(1.2+max(.2,(v-11*est)/9)))
+    const svx=(vx0-intoV*nx)*.35+nx*.8,svz=(vz0-intoV*nz)*.35+nz*.8
+    volcarAuto(c,lado,intensidad,svx,svz,lado*(.45+intensidad*.45))
     p.impacto=max(p.impacto||0,v);p.v=0
     return 1
    }
@@ -510,12 +519,15 @@ export function conducir(p,x,z,a,piso,dt){
   }
   // Choque fijo sin normal (p. ej. chocaPilar o permiteAuto).
   p.impacto=max(p.impacto||0,v)
-  if(puedeVolcar(c)&&!c.volcado&&v>=14.5*cgEstabilidad(c)){
+  const estSin=cgEstabilidad(c)
+  if(puedeVolcar(c)&&!c.volcado&&abs(p.balance||0)>4.2&&v>=17*estSin){
    const lado=(p.balance||p.steer||1)>=0?1:-1
-   volcarAuto(c,lado,max(.2,(v-11*cgEstabilidad(c))/9),0,0,lado*1.2)
+   const intensidad=max(0,(v-17*estSin)/11)
+   volcarAuto(c,lado,intensidad,0,0,lado*(.45+intensidad*.45))
    p.v=0
    return 1
   }
+  if(v>2.5)sacudirAuto(c,-sin(c.a),cos(c.a),v)
   for(const [sx,sz] of [[x,c.z],[c.x,z]]){
    plan.clear()
    if(!probar(c,sx,sz,c.a,piso,v,c,null)){
@@ -549,7 +561,8 @@ export function conducir(p,x,z,a,piso,dt){
    if(abs(maxLat)>.48&&fuerza*ratioPeso>=16.5*cgC||fuerza>=13*cgC&&abs(p.balance||0)>4.2){
     const l=(abs(p.balance||0)>3.5?Math.sign(p.balance):lado)||1
     const vx0=sin(c.a)*p.v,vz0=-cos(c.a)*p.v
-    volcarAuto(c,l,max(.2,(fuerza*ratioPeso-11*cgC)/8),vx0*.5,vz0*.5,l*1.4)
+    const fV=max(0,(fuerza*ratioPeso-16.5*cgC)/10)
+    volcarAuto(c,l,fV,vx0*.3,vz0*.3,l*(.5+fV*.4))
     p.v=0
    }
   }
