@@ -673,7 +673,7 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
   // Un fondo grave y un poco de rodadura. La capa de ralentí se
   // retira progresivamente para no duplicar el tono del escape.
   rodar(propio,t,.65+.000098*rpm,vivo?.119*(1-.9*vueltas):0,285+rpm*.045,
-   .092*limitar(v/22),440+v*32)
+   .046*limitar(v/22),440+v*32)
  }
  let velocidadAnterior=0,empuje=0
  function conducir(t,dt,p,gas,freno){
@@ -718,7 +718,7 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
    ev.hz.setTargetAtTime(perfil.filtroBase+v*22+acelerar*130,t,.08)
    const nivelEv=vivo?perfil.ganancia*(.14+.86*limitar(v/16+acelerar*.5))*(1-.35*misfire):0
    ev.vol.setTargetAtTime(nivelEv,t,.06)
-   rodar(propio,t,1,0,480,.105*limitar(v/18),520+v*42)
+   rodar(propio,t,1,0,480,.052*limitar(v/18),520+v*42)
   }else{
    apagarV8(t)
    if(motorElectrico){apagarMotorFamilia(t)}
@@ -753,12 +753,12 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
     motorFamilia.velocidad.setTargetAtTime(Math.max(.35,rpm),t,.07)
     motorFamilia.hz.setTargetAtTime(perfil.filtroBase+(280+250*empuje)*carga+210*rpm,t,.08)
     motorFamilia.vol.setTargetAtTime(nivel,t,.055)
-    rodar(propio,t,rpm,0,perfil.filtroBase,.098*limitar(v/19),480+v*39)
+    rodar(propio,t,rpm,0,perfil.filtroBase,.049*limitar(v/19),480+v*39)
    }else{
     if(motorFamilia)apagarMotorFamilia(t)
     const fuerza=!vivo?0:(.151+.031*rpm+(.055+.056*empuje)*carga)*(1-.28*corte)*(1-.4*misfire)
     rodar(propio,t,rpm,fuerza,perfil.filtroBase+(260+240*empuje)*carga+180*rpm,
-     (pedal?.026:.098)*limitar(v/(pedal?9:19)),(pedal?845:480)+v*39)
+     (pedal?.026:.049)*limitar(v/(pedal?9:19)),(pedal?845:480)+v*39)
    }
   }
   const derrape=limitar(Math.max(freno||gas*p.v<0?(v-2)/9:0,(v*Math.abs(p.steer)-8)/7))
@@ -857,7 +857,7 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
   for(let i=0;i<calle.length;i++){
    const viento=calle[i],onda=Math.sin(t*.49+i*2)
    viento.hz.setTargetAtTime((banco?1670+360*onda:440+120*onda)*(1-.59*tunel),t,.6)
-   viento.vol.setTargetAtTime((.025+.004*onda)*(cerrado?.33:adentro||enCasa?.1:verde?.43:1),t,.5)
+   viento.vol.setTargetAtTime((.025+.004*onda)*(cerrado?.16:adentro||enCasa?.1:verde?.43:1),t,.5)
   }
   if(t>proximaAve&&!p.seat&&!abordo&&!adentro&&!enCasa&&p.nivel>=-1){
    const lado=Math.random()*1.6-.8
