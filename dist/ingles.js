@@ -836,5 +836,10 @@ export default {
  "Tanquear":"Refuel",
  "Pagar tanqueo":"Pay for fuel",
  "Gasolinera":"Gas station",
+ "El islero camina hacia la tapa del tanque…":"The attendant is walking to the fuel cap…",
+ "VALOR A PAGAR":"AMOUNT DUE",
+ "GALONES":"GALLONS",
+ "LITROS":"LITERS",
+ "Enciende el motor (O) y arranca para escapar (★★)":"Start the engine (O) and drive off to flee (★★)",
  "¡Te fuiste sin pagar la gasolina! La policía te busca":"You drove off without paying for gas! Police are after you",
 }

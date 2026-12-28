@@ -246,12 +246,30 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   #gasolineraPanel button.op.pagar{background:#22c55e;color:#04200f;width:100%;font-size:15px;padding:11px}
   #gasolineraPanel button.op:disabled{background:#ffffff18;color:#ffffff66;cursor:default}
   #gasolineraPanel .progreso{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden;margin:8px 0}
-  #gasolineraPanel .progreso i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .12s}
-  @media(pointer:coarse),(max-width:730px){#btnTanquear{bottom:calc(var(--bot) + 150px);font-size:13px}}`
+  #gasolineraPanel .progreso i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .18s}
+  #gasolineraPanel .surtidor-lcd{background:#09110d;border:2px solid #2b3a33;border-radius:12px;padding:12px 14px;margin:8px 0;
+   box-shadow:inset 0 0 18px #000c;font-family:"Courier New",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  #gasolineraPanel .surtidor-lcd .fila-lcd{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px dashed #1f3329}
+  #gasolineraPanel .surtidor-lcd .fila-lcd:last-of-type{border-bottom:0}
+  #gasolineraPanel .surtidor-lcd .etq{font-size:11px;letter-spacing:.12em;color:#86efac;opacity:.85}
+  #gasolineraPanel .surtidor-lcd .dig{font-size:22px;font-weight:900;color:#4ade80;text-shadow:0 0 8px #22c55e80}
+  #gasolineraPanel .surtidor-lcd .dig.valor{color:#fbbf24;text-shadow:0 0 8px #f59e0b80}
+  #gasolineraPanel .flujo-gas{height:6px;border-radius:4px;margin-top:8px;background:repeating-linear-gradient(90deg,#f59e0b 0 14px,#22c55e 14px 28px);
+   background-size:28px 100%;animation:flujoGas .55s linear infinite}
+  @keyframes flujoGas{from{background-position:0 0}to{background-position:28px 0}}
+  #cobroGasolina{position:absolute;top:calc(var(--top) + 64px);left:50%;transform:translateX(-50%);z-index:16;
+   display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:#0e1b20eb;
+   border:2px solid #f59e0b;box-shadow:0 8px 26px #000a;color:#f8fafc;pointer-events:auto;max-width:min(520px,94vw)}
+  #cobroGasolina[hidden]{display:none}
+  #cobroGasolina .cg-info{display:flex;flex-direction:column;gap:2px;line-height:1.2}
+  #cobroGasolina .cg-titulo{font-size:14px;font-weight:800;color:#fcd34d}
+  #cobroGasolina .cg-sub{font-size:11px;color:#cbd5e1}
+  #cobroGasolina button{padding:8px 14px;border-radius:12px;background:#22c55e;color:#04200f;font-weight:800;font-size:13px;white-space:nowrap}
+  @media(pointer:coarse),(max-width:730px){#btnTanquear{bottom:calc(var(--bot) + 150px);font-size:13px}#cobroGasolina{top:calc(var(--top) + 102px)}}`
  if(typeof document!=='undefined'&&document.head)document.head.appendChild(estilo)
 
  // Indicador en el HUD junto a #estadoAuto: reloj E/F con aguja en autos clásicos y % limpio en modernos.
- let tanqueEl=null,panelEl=null,btnTanquearEl=null
+ let tanqueEl=null,panelEl=null,btnTanquearEl=null,cobroEl=null
  if(typeof document!=='undefined'&&hud){
   tanqueEl=document.createElement('div')
   tanqueEl.id='tanqueHud'
@@ -284,6 +302,13 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   btnTanquearEl.hidden=true
   btnTanquearEl.onclick=()=>{abrirCercana()}
   hud.appendChild(btnTanquearEl)
+
+  cobroEl=document.createElement('div')
+  cobroEl.id='cobroGasolina'
+  cobroEl.hidden=true
+  cobroEl.addEventListener('pointerdown',e=>e.stopPropagation())
+  cobroEl.addEventListener('click',e=>e.stopPropagation())
+  hud.appendChild(cobroEl)
 
   panelEl=document.createElement('div')
   panelEl.id='gasolineraPanel'
@@ -387,10 +412,24 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
    costoObjetivo:costo,
    costoActual:0,
    sonoroT:0,
-   faseAnim:0
+   faseAnim:0,
+   enTapa:false
   }
   pintarPanel()
   return true
+ }
+
+ function pintarCobro(){
+  if(!cobroEl)return
+  if(!deuda){cobroEl.hidden=true;return}
+  const gal=(deuda.litros/3.78541).toFixed(2)
+  cobroEl.hidden=false
+  cobroEl.innerHTML=`<div class="cg-info">
+   <span class="cg-titulo">${tr('Tanqueo terminado: {litros} {u} · Total {valor}',{litros:gal,u:'gal',valor:pesos(deuda.monto)})}</span>
+   <span class="cg-sub">${tr('Enciende el motor (O) y arranca para escapar (★★)')}</span>
+  </div>
+  <button type="button">${tr('Pagar {valor}',{valor:pesos(deuda.monto)})}</button>`
+  cobroEl.querySelector('button').onclick=pagarDeuda
  }
 
  function pagarDeuda(){
@@ -404,7 +443,8 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   ruidos?.compra?.()
   say?.(tr('Tanqueo pagado ({valor}). ¡Buen viaje!',{valor:pesos(monto)}))
   deuda=null
-  pintarPanel()
+  pintarCobro()
+  if(!panelEl?.hidden)pintarPanel()
   return true
  }
 
@@ -423,8 +463,14 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
     <p style="margin:8px 0 0;font-size:12px;opacity:.75">${tr('Si te vas sin pagar la policía te buscará con 2 estrellas.')}</p>`
   }else if(llenando&&llenando.estacion===estacionActual){
    const prog=Math.min(100,Math.round((llenando.litrosCargados/Math.max(.01,llenando.litrosObjetivo))*100))
-   cuerpo=`<div class="aviso ok">${tr('El islero está llenando el tanque…')}</div>
-    <div class="resumen"><span>${llenando.litrosCargados.toFixed(1)} / ${llenando.litrosObjetivo.toFixed(1)} ${unidad}</span><b>${pesos(Math.round(llenando.costoActual))}</b></div>
+   const galones=(llenando.litrosCargados/3.78541).toFixed(2)
+   cuerpo=`<div class="aviso ok">${llenando.enTapa?tr('El islero está llenando el tanque…'):tr('El islero camina hacia la tapa del tanque…')}</div>
+    <div class="surtidor-lcd">
+     <div class="fila-lcd"><span class="etq">${tr('VALOR A PAGAR')}</span><span class="dig valor">${pesos(Math.round(llenando.costoActual))}</span></div>
+     <div class="fila-lcd"><span class="etq">${tr('GALONES')}</span><span class="dig">${galones} GAL</span></div>
+     <div class="fila-lcd"><span class="etq">${tr('LITROS')}</span><span class="dig">${llenando.litrosCargados.toFixed(1)} ${unidad}</span></div>
+     ${llenando.enTapa?'<div class="flujo-gas"></div>':''}
+    </div>
     <div class="progreso"><i style="width:${prog}%"></i></div>`
   }else if(!c){
    cuerpo=`<p>${tr('Acerca tu vehículo a los surtidores (menos de {n} m) para tanquear.',{n:DISTANCIA_BOMBA})}</p>`
@@ -452,6 +498,21 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
     const v=b.dataset.monto
     iniciarLlenado(c,v==='full'?'full':Number(v))
    }
+  }
+ }
+
+ // Posición exacta junto a la tapa trasera del tanque en el costado del auto más cercano al surtidor.
+ function puntoTapa(auto,est){
+  const a=auto.a||0
+  const rx=Math.cos(a),rz=Math.sin(a) // derecha local del vehículo
+  const bx=(est.bombaX??est.x)-auto.x,bz=(est.bombaZ??est.z)-auto.z
+  const lado=(bx*rx+bz*rz)>=0?1:-1
+  const atras=auto.ride?.15:auto.bus||auto.tm?2.6:1.35 // guardabarros trasero
+  const ancho=auto.ride?.85:auto.bus||auto.tm?1.65:1.32
+  // En Bogotown el frente apunta a (+sin(a), -cos(a)), así que atrás es (-sin(a), +cos(a)).
+  return {
+   x:auto.x+rx*lado*ancho-Math.sin(a)*atras,
+   z:auto.z+rz*lado*ancho+Math.cos(a)*atras
   }
  }
 
@@ -537,6 +598,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  }
 
  function abrirCercana(){
+  if(deuda){pagarDeuda();return true}
   if(panelEl&&!panelEl.hidden){cerrar();return true}
   const est=estacionCercana()
   if(!est)return false
@@ -563,34 +625,47 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
 
   // 2. Botón contextual visible al detenerse en una gasolinera dentro del vehículo
   if(btnTanquearEl){
-   const est=q&&!especificacionCombustible(q)?.exento&&Math.abs(p.v||0)<2.2&&panelEl?.hidden?estacionCercana():null
+   const est=!deuda&&q&&!especificacionCombustible(q)?.exento&&Math.abs(p.v||0)<2.2&&panelEl?.hidden?estacionCercana():null
    if(est){
     btnTanquearEl.hidden=false
-    const texto=deuda?tr('Pagar tanqueo'):tr('Tanquear')
-    const html=`<kbd>U</kbd> <span>${texto} · ${est.nombre}</span>`
+    const html=`<kbd>U</kbd> <span>${tr('Tanquear')} · ${est.nombre}</span>`
     if(btnTanquearEl.dataset.lbl!==html){btnTanquearEl.dataset.lbl=html;btnTanquearEl.innerHTML=html}
    }else btnTanquearEl.hidden=true
   }
 
-  // 3. Animación del islero y avance del llenado
+  // 3. Caminata pausada del islero hacia la tapa trasera del tanque y llenado progresivo más lento
   if(llenando){
    const {estacion,auto}=llenando
-   const tasa=Math.max(4.5,llenando.litrosObjetivo/3.2)
-   const paso=Math.min(llenando.litrosObjetivo-llenando.litrosCargados,tasa*dt)
-   llenando.litrosCargados+=paso
-   auto.combustible=Math.min(auto.tanque,auto.combustible+paso)
-   auto.sinCombustible=false
-   llenando.costoActual=(llenando.litrosCargados/Math.max(.01,llenando.litrosObjetivo))*llenando.costoObjetivo
-   llenando.sonoroT-=dt
-   if(llenando.sonoroT<=0){ruidos?.repostar?.(false);llenando.sonoroT=.28}
-   // Mover al islero junto al costado del vehículo haciendo el movimiento de llenado.
    if(estacion?.g){
-    llenando.faseAnim+=dt*4.5
-    const tx=auto.x+Math.cos(auto.a)*1.45,tz=auto.z+Math.sin(auto.a)*1.45
-    estacion.g.position.x+=(tx-estacion.g.position.x)*Math.min(1,dt*4)
-    estacion.g.position.z+=(tz-estacion.g.position.z)*Math.min(1,dt*4)
-    estacion.g.rotation.y=Math.atan2(auto.x-estacion.g.position.x,auto.z-estacion.g.position.z)
-    estacion.g.rotation.x=Math.sin(llenando.faseAnim)*.14
+    const tapa=puntoTapa(auto,estacion)
+    const dx=tapa.x-estacion.g.position.x,dz=tapa.z-estacion.g.position.z
+    const dist=Math.hypot(dx,dz)
+    if(dist>.22){
+     const pasoCam=Math.min(dist,1.15*dt) // caminata natural ~1.15 m/s
+     estacion.g.position.x+=(dx/dist)*pasoCam
+     estacion.g.position.z+=(dz/dist)*pasoCam
+     estacion.g.rotation.y=Math.atan2(dx,dz)
+     estacion.g.rotation.x=0
+     llenando.enTapa=dist<.55
+    }else{
+     llenando.enTapa=true
+     llenando.faseAnim+=dt*2.4
+     estacion.g.rotation.y=Math.atan2(auto.x-estacion.g.position.x,auto.z-estacion.g.position.z)
+     estacion.g.rotation.x=Math.sin(llenando.faseAnim)*.1
+    }
+   }else llenando.enTapa=true
+
+   if(llenando.enTapa){
+    // Llenado más pausado (~4.5 s en cargas pequeñas, ~9.5 s en tanque lleno).
+    const tasa=Math.max(2.1,llenando.litrosObjetivo/9.5)
+    const paso=Math.min(llenando.litrosObjetivo-llenando.litrosCargados,tasa*dt)
+    llenando.litrosCargados+=paso
+    auto.combustible=Math.min(auto.tanque,auto.combustible+paso)
+    auto.sinCombustible=false
+    const progreso=llenando.litrosCargados/Math.max(.01,llenando.litrosObjetivo)
+    llenando.costoActual=progreso*llenando.costoObjetivo
+    llenando.sonoroT-=dt
+    if(llenando.sonoroT<=0){ruidos?.repostar?.(false,progreso);llenando.sonoroT=.26}
    }
    if(!panelEl?.hidden)pintarPanel()
    if(llenando.litrosCargados>=llenando.litrosObjetivo-.01){
@@ -598,16 +673,19 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
     if(estacion?.g)estacion.g.rotation.x=0
     deuda={estacion,auto,monto:llenando.costoObjetivo,litros:llenando.litrosObjetivo}
     llenando=null
-    if(!panelEl?.hidden)pintarPanel()
-    else say?.(tr('Tanqueo listo ({valor}) · acércate al islero para pagar',{valor:pesos(deuda.monto)}))
+    // Cerrar el modal bloqueante y mostrar barra flotante de cobro para que el jugador pueda pagar o arrancar y escaparse.
+    cerrar()
+    pintarCobro()
    }
   }
 
   // 4. Control de fuga sin pagar: si se aleja con deuda pendiente, suben 2 estrellas de policía.
   if(deuda){
-   const d=Math.hypot(p.x-deuda.estacion.x,p.z-deuda.estacion.z)
+   const bx=deuda.estacion.bombaX??deuda.estacion.x,bz=deuda.estacion.bombaZ??deuda.estacion.z
+   const d=Math.hypot(p.x-bx,p.z-bz)
    if(d>DISTANCIA_FUGA){
     deuda=null
+    pintarCobro()
     if(!panelEl?.hidden)cerrar()
     ley?.crimen?.('fugaGasolina')
    }

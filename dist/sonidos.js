@@ -513,7 +513,7 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
   pulso(mezcla,t+.015,severa?.14:.09,(severa?.15:.085),920*tono,240*tono,'ruido',.006)
   if(severa)pulso(mezcla,t+.045,.07,.07,2100,980,'triangle',.004)
  }
- function sonidoRepostaje(fin=false){
+ function sonidoRepostaje(fin=false,progreso=0){
   const c=contexto();if(!c)return
   preparar(c)
   const t=c.currentTime
@@ -523,8 +523,9 @@ export function sonidos({contexto,oyente,mobile=false,distanciaCalle,piso}){
    pulso(mezcla,t+.04,.07,.11,760,240,'ruido',.004)
    return
   }
-  pulso(mezcla,t,.28,.045,1450,1150,'ruido',.03)
-  pulso(mezcla,t+.04,.22,.025,380,440,'sine',.03)
+  const p=limitar(progreso)
+  pulso(mezcla,t,.28,.055,1250+p*550,980+p*480,'ruido',.03)
+  pulso(mezcla,t+.03,.24,.032,320+p*180,360+p*210,'sine',.03)
  }
  function puerta(q,subir){
   const c=contexto();if(!c)return
