@@ -65,7 +65,7 @@ import {armeria} from './armeria.js'
 import {ropero,personaDe} from './ropero.js'
 import {radioColombia,tieneRadio} from './radio.js'
 import {crearFichaVehiculo} from './fichaVehiculo.js'
-import {reaccionesChoque} from './choques.js'
+import {drenarChoques,reaccionesChoque} from './choques.js'
 import {crearSistemaCombustible} from './combustible.js'
 import {ropa} from './ropa.js'
 import {casas,llegadaCasa,puertaVisita} from './casas.js'
@@ -404,7 +404,7 @@ const llegada=aparicion({calle:(x,z)=>calleCercana(x,z)[0],eje:ejeCercano,bloque
 function traerCupe(q=llegada.cupe(p.x,p.z)){
  const c=cars[0]
  if(!q||c.garaje||p.seat===c)return false
- Object.assign(c,{desplazado:false,bahia:false,salud:100,apoyo:0,inclinacionVial:undefined,contacto:0})
+ Object.assign(c,{desplazado:false,bahia:false,salud:100,apoyo:0,inclinacionVial:undefined,contacto:0,volcado:null,sacudida:null})
  ubicarAuto(c,q.x,q.z,q.a);c.obj.visible=true
  return true
 }
@@ -503,6 +503,7 @@ let viajando=false
 const tercera=opciones.get('camara')==='3'||opciones.get('camara')!=='1'&&
  (!inicio||zonaInicial||enCasa||paradasUrbanas.some(([clave])=>clave===remota)||paradasNorte.some(([clave])=>clave===remota)||remota==='bonnaventto'||['superficie94','salida94','puente94','panorama','quebrada','virrey','deprimido94','viaducto','pasarela','transmilenio','glorieta','paso94','diagonal92','estacion100'].includes(remota))
 const desgasteAutos=desgaste(T,scene)
+const aplicarChoqueAuto=(c,x,z,nx,nz,v)=>desgasteAutos.chocar(c,x,c.obj.position.y+(c.suv?.72:.6),z,nx,nz,v)
 // Mantener un solo blanco por acción, incluidos los jugadores de la sala.
 function contacto(x,y,z,tx,ty,tz,r=0){
  const auto=desgasteAutos.tocarAuto(x,y,z,tx,ty,tz,r,p.seat)
@@ -1195,6 +1196,7 @@ function cam(dt){
   const peso=clamp(piso.offset/.65,0,1)
   // El furgón de la ambulancia tapa la vía desde la cámara de un carro: va más alta, más atrás y mira más adelante.
   const bus=p.seat.tm||p.seat.bus,furgon=p.seat.real==='ambulancia'
+  if(p.seat?.volcado&&hood){hood=false;p.seat.obj.visible=true;suavizado.invalidar()}
   if(hood){
    // ojo: la cabina del intermunicipal tiene tablero y timón, y se mira desde los ojos del conductor.
    const ojo=p.seat.bus?.ojo,lado=ojo?ojo[0]:-.32,f=ojo?-ojo[2]:p.seat.tm?9.3:p.seat.bus?p.seat.bus.puerta+.65:0
@@ -1227,7 +1229,7 @@ function informar(id,texto){
  if(nodo.textContent!==texto)nodo.textContent=texto
 }
 const tableroBus=tableroTM($('#place'))
-let then=performance.now(),uiTime=-1e4,t0=0
+let then=performance.now(),uiTime=-1e4,t0=0,avisoVolcado=false
 // Descartar los intervalos de carga y los de pestañas en segundo plano.
 document.addEventListener('visibilitychange',()=>{then=performance.now();t0=0;adjust(0)})
 function medirDiagnostico(fase){
@@ -1275,6 +1277,11 @@ function tick(now){
    }
    if(!quieta&&!zonaExterior(p.x,p.z))moveTraffic(dt/it,p,i===it-1)
   }
+  drenarChoques(aplicarChoqueAuto)
+  if(p.seat?.volcado?.quieto&&!avisoVolcado){
+   say(segun(tr('Carro volcado · A/D para enderezar o E para bajar'),tr('Carro volcado · palanca izquierda para enderezar o Y para bajar')))
+   avisoVolcado=true
+  }else if(!p.seat?.volcado)avisoVolcado=false
   if(p.impacto>2.3&&now-ultimoChoque>320){
    ultimoChoque=now;ruidos.choque(p.impacto,p.golpeUrbano)
    jugadorSalud.choque(p.impacto);mision.choque(p.impacto);camello.choque(p.impacto)
@@ -1358,7 +1365,7 @@ function tick(now){
    const cerca=p.seat?null:vehiculoAccion(piso)
    const charlar=volando||piso.enBus?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
    const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null
-   $('#action').hidden=hogar.adentro?!casa:volando?!p.seat.puedeBajar():p.seat?abs(p.v)>1.05:!(cabina||cerca||charlar||comida)
+   $('#action').hidden=hogar.adentro?!casa:volando?!p.seat.puedeBajar():p.seat?abs(p.v)>1.05||!!(p.seat.volcado&&!p.seat.volcado.quieto):!(cabina||cerca||charlar||comida)
    if(casa)informar('#action span',casa)
    else if(hogar.adentro){} // adentro no se ofrece nada de la calle
    else if(cabina)informar('#action span',tr(cabina.texto))
@@ -1371,7 +1378,8 @@ function tick(now){
    if(p.seat){
     const estado=p.seat.salud??100
     informar('#estadoAuto',estado===100?'':estado>0?tr('Estado {n} %',{n:Math.round(estado)}):tr('Averiado'))
-   }
+    jugadorSalud.auto(p.seat.avion||p.seat.ride?null:estado)
+   }else jugadorSalud.auto(null)
    if($('#hud').style.display!=='none')mini()
    traerAvioneta(p.x,p.z)
    uso.sala(red.activo);uso.vehiculo(piso.enBus?'TransMilenio de pasajero':claseVehiculo(p.seat))
@@ -1577,7 +1585,7 @@ if(opciones.has('sliders')){
   }
   const c=cars.find(c=>c.sport)
   if(!m||!c)return m
-  c.obj.visible=true;ubicarAuto(c,m.X,m.Z,m.a);Object.assign(c,{bahia:false,contacto:0,desplazado:true,tomado:true})
+  c.obj.visible=true;ubicarAuto(c,m.X,m.Z,m.a);Object.assign(c,{bahia:false,contacto:0,desplazado:true,tomado:true,volcado:null,sacudida:null})
   Object.assign(p,{seat:c,x:c.x,z:c.z,a:c.a,pitch:0,steer:0,aim:0,v:0,balance:0,empuje:0,arrastre:0,volante:0})
   jugador.reiniciar();suavizado.invalidar();hood=false;updateUI();return m
  }

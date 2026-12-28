@@ -76,6 +76,45 @@ function toca(o,x,z,r){
  }
  return dentro
 }
+const cand={d:0,nx:0,nz:0,tipo:0}
+function penetracion(o,x,z,r,out){
+ if(o.radio){
+  const dx=x-o.x,dz=z-o.z,R=o.radio+r,d2=dx*dx+dz*dz
+  if(d2>=R*R)return false
+  const dist=sqrt(d2)
+  out.d=R-dist;out.nx=dist>1e-6?dx/dist:1;out.nz=dist>1e-6?dz/dist:0;out.tipo=1
+  return true
+ }
+ if(!o.lados){
+  const a=x-o.x,b=z-o.z,t=o.l2?max(0,min(1,(a*o.dx+b*o.dz)/o.l2)):0
+  const vx=a-t*o.dx,vz=b-t*o.dz,d2=vx*vx+vz*vz
+  if(d2>=r*r)return false
+  const dist=sqrt(d2)
+  out.d=r-dist
+  if(dist>1e-6){out.nx=vx/dist;out.nz=vz/dist}
+  else{const l=sqrt(o.l2)||1;out.nx=-o.dz/l;out.nz=o.dx/l}
+  out.tipo=2
+  return true
+ }
+ if(lejosDeCaja(o,x,z,r))return false
+ const p=o.lados,hasta=o.hasta
+ let dentro=false,minD2=Infinity,mx=0,mz=0,edx=1,edz=0
+ for(let k=o.desde+4,j=hasta-2;k<hasta;j=k,k+=2){
+  const sx=p[k],sz=p[k+1],dx=p[j]-sx,dz=p[j+1]-sz,l2=dx*dx+dz*dz
+  const a=x-sx,b=z-sz,t=l2?max(0,min(1,(a*dx+b*dz)/l2)):0
+  const px=sx+t*dx,pz=sz+t*dz,d2=(x-px)**2+(z-pz)**2
+  if(d2<minD2){minD2=d2;mx=px;mz=pz;edx=dx;edz=dz}
+  if((sz>z)!==(sz+dz>z)&&x<sx+dx*(z-sz)/dz)dentro=!dentro
+ }
+ if(!dentro&&minD2>=r*r)return false
+ const dist=sqrt(minD2)
+ const vx=dentro?mx-x:x-mx,vz=dentro?mz-z:z-mz
+ out.d=dentro?r+dist:r-dist
+ if(dist>1e-6){out.nx=vx/dist;out.nz=vz/dist}
+ else{const l=Math.hypot(edx,edz)||1;out.nx=-edz/l;out.nz=edx/l}
+ out.tipo=2
+ return true
+}
 let fijos=-1
 export function registrar(id,[vias,predios,zonas,arboles]){
  // Al montar el primer sector ya se colocaron los elementos fijos de
@@ -269,7 +308,7 @@ let paredes=0
 // 0 libre, 1 obstáculo, 2 borde de la ciudad o sector todavía sin cargar.
 let colisionBus
 export function operadorBus(fn){colisionBus=fn}
-function bloqueoFijo(x,z,r,nivel,soloFijos,vehiculo=false,salvar=false){
+function bloqueoFijo(x,z,r,nivel,soloFijos,vehiculo=false,salvar=false,empuje=null){
  // El contorno sigue la unión de sectores cargados, incluidas las prolongaciones.
  const k=tile(x-r,z-r)
  if(!celdas.has(k))return 2
@@ -280,12 +319,20 @@ function bloqueoFijo(x,z,r,nivel,soloFijos,vehiculo=false,salvar=false){
   const [u,v,a,b]=walls[paredes]
   insertar(null,segmento(u,v,a,b),min(u,a),min(v,b),max(u,a),max(v,b))
  }
+ let hit=0
  const suelo=abs(nivel)<.58
  if(suelo||nivel>5.3&&nivel<7.1&&x> -9870&&x< -9820&&z>2450&&z<2540){
  const barrio=abs(x)<300&&abs(z+115)<300
  if(barrio)for(let n=fijos;n<obstacles.length;n++){
   const o=obstacles[n]
-  if(!(salvar&&o[3])&&(x-o[0])**2+(z-o[1])**2<(r+o[2])**2)return 1
+  if(salvar&&o[3])continue
+  const dx=x-o[0],dz=z-o[1],R=r+o[2],d2=dx*dx+dz*dz
+  if(d2<R*R){
+   if(!empuje)return 1
+   hit=1
+   const dist=sqrt(d2),d=R-dist
+   if(d>empuje.d){empuje.d=d;empuje.nx=dist>1e-6?dx/dist:1;empuje.nz=dist>1e-6?dz/dist:0;empuje.tipo=1}
+  }
  }
  for(let i=floor((x-r)/16);i<=floor((x+r)/16);i++)for(let j=floor((z-r)/16);j<=floor((z+r)/16);j++){
   const clave=i*8192+j
@@ -299,13 +346,17 @@ function bloqueoFijo(x,z,r,nivel,soloFijos,vehiculo=false,salvar=false){
    // El carro quieto de un parqueadero no estorba si ya lo relevó uno de verdad.
    if(o.cupo?.fuera)continue
    if(o.fijo&&!barrio||salvar&&o.bajo)continue
-   if(!toca(o,x,z,r))continue
+   if(empuje){
+    if(!penetracion(o,x,z,r,cand))continue
+   }else if(!toca(o,x,z,r))continue
    if(o.agua&&(soloFijos||!vehiculo&&pisoMuelle?.(x,z,r)!=null||calleCercana(x,z)[0]<=0))continue
-   return 1
+   if(!empuje)return 1
+   hit=1
+   if(cand.d>empuje.d){empuje.d=cand.d;empuje.nx=cand.nx;empuje.nz=cand.nz;empuje.tipo=cand.tipo}
   }
  }
  }
- return 0
+ return hit
 }
 // Las patrullas no pertenecen al parque de vehículos conducibles.
 export const patrullas=[]
@@ -372,8 +423,9 @@ export function tocaAuto(q,x,z,r){
  const m=q.contorno
  return abs(dx*u+dz*v)<(m?.ancho??.98)+r&&abs(dx*v-dz*u+(m?.centro??0))<(m?.largo??2.24)+r
 }
-export function bloqueo(x,z,r,except=null,checkCars=true,nivel=except?.nivel||0,soloFijos=false,cache=null,salvar=false){
- const hit=bloqueoFijo(x,z,r,nivel,soloFijos,false,salvar)
+export function bloqueo(x,z,r,except=null,checkCars=true,nivel=except?.nivel||0,soloFijos=false,cache=null,salvar=false,empuje=null){
+ if(empuje){empuje.d=0;empuje.nx=0;empuje.nz=0;empuje.tipo=0}
+ const hit=bloqueoFijo(x,z,r,nivel,soloFijos,false,salvar,empuje)
  if(hit)return hit
  if(cierre.solidos&&nivel<1&&tocaSolido(x,z,r))return 1
  if(checkCars&&(colisionBus?.(x,z,r,nivel,except)||patrullas.length&&tocaPatrulla(x,z,r,nivel,except)||ajenos.length&&tocaAjeno(x,z,r,nivel)||enSala.length&&tocaSala(x,z,r,nivel)))return 1
@@ -477,7 +529,7 @@ export function estacionar(p){
   opciones.sort((a,b)=>a.peso-b.peso)
   for(const {x,z,a} of opciones){
    if(cabeAuto(x,z,a,c,0))continue
-   c.desplazado=false;c.salud=100;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0
+   c.desplazado=false;c.salud=100;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0;c.volcado=null;c.sacudida=null
    ubicarAuto(c,x,z,a)
    c.obj.visible=true
    return c
