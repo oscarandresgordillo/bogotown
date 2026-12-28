@@ -7,8 +7,8 @@ import {doble,glifo} from './leyendas.js'
 export const PRECIO_LITRO=1000 // $1.000 COP por litro, equilibrado con la economía del juego
 export const MONTOS_TANQUEO=[1000,5000,10000]
 const ESCALA_CONSUMO=16.5 // ~30% más duración de tanque manteniendo peso, motor y trancón
-const DISTANCIA_BOMBA=11.5 // Cubre todos los surtidores bajo la cubierta (islas 1, 2 y 3)
-const DISTANCIA_FUGA=22
+const DISTANCIA_BOMBA=13.5 // Cubre todos los surtidores bajo la cubierta (islas 1, 2 y 3)
+const DISTANCIA_FUGA=24
 const COLOR_BOMBA=0xf59e0b
 
 // Estaciones de servicio reales modeladas en la ciudad (coordenadas exactas x, z en metros).
@@ -87,6 +87,19 @@ export const GASOLINERAS=BASE_GASOLINERAS.map(([marca,zona,x,z,ux=1,uz=0,mediaL=
  marca,x,z,ux,uz,mediaL,
  persona:PERSONAL[i%PERSONAL.length]
 }))
+
+// Indica si (x,z) cae dentro del patio abierto bajo la marquesina de una gasolinera
+// (evita que la huella catastral de la cubierta bloquee el paso hacia los surtidores).
+export function enPatioGasolinera(x,z){
+ for(const g of GASOLINERAS){
+  const dx=x-g.x,dz=z-g.z
+  if(Math.abs(dx)>22||Math.abs(dz)>22)continue
+  const largo=Math.abs(dx*g.ux+dz*g.uz)
+  const ancho=Math.abs(-dx*g.uz+dz*g.ux)
+  if(largo<=g.mediaL+2.5&&ancho<=7.5)return true
+ }
+ return false
+}
 
 // Modelos con tablero digital moderno (muestran porcentaje); el resto lleva aguja analógica E/F.
 const MODERNOS=new Set([
@@ -342,7 +355,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
    activo(){return !this.ocultoPorServicio},
    alHablar(){abrir(this)}
   })
-  return Object.assign(est,{bombaX:d.x,bombaZ:d.z,ux:d.ux,uz:d.uz,mediaL:d.mediaL,ocultoPorServicio:false})
+  return Object.assign(est,{marcaEstacion:d.marca,bombaX:d.x,bombaZ:d.z,ux:d.ux,uz:d.uz,mediaL:d.mediaL,ocultoPorServicio:false})
  }):[]
 
  let estacionActual=null
@@ -498,13 +511,14 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   if(!surtidorEl)return
   if(!llenando){surtidorEl.hidden=true;return}
   const {estacion,litrosCargados,litrosObjetivo,costoActual,enTapa}=llenando
-  const color=COLOR_MARCA[estacion?.marca]||'#e11d48'
+  const marcaTxt=typeof estacion?.marcaEstacion==='string'?estacion.marcaEstacion:'SURTIDOR'
+  const color=COLOR_MARCA[marcaTxt]||'#e11d48'
   const gal=(litrosCargados/3.78541).toFixed(2)
   const prog=Math.min(100,Math.round((litrosCargados/Math.max(.01,litrosObjetivo))*100))
   surtidorEl.style.setProperty('--sur-marca',color)
   surtidorEl.hidden=false
   surtidorEl.innerHTML=`
-   <div class="sur-top"><span>${estacion?.marca||'SURTIDOR'}</span><span>${prog}%</span></div>
+   <div class="sur-top"><span>${marcaTxt}</span><span>${prog}%</span></div>
    <div class="sur-marco">
     <div class="sur-lcd">
      <div class="sur-fila"><span class="sur-etq">${tr('VALOR A PAGAR')}</span><span class="sur-num">${pesos(Math.round(costoActual))}</span></div>
@@ -658,30 +672,11 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  function despejarIslero(est){
   if(!est||est.despejado)return
   est.despejado=true
-  // Si el centro geométrico de la estación cae dentro de un surtidor o columna,
-  // mover al islero a un punto libre junto a la isla (2.4 a 5.2 m).
-  const libre=(x,z)=>!bloqueo||!bloqueo(x,z,.45)
-  if(libre(est.x,est.z)){
-   // Aun si no hay colisión registrada, desplazar 2.2 m hacia un costado libre del surtidor.
-   for(const [dx,dz] of [[2.2,1.6],[-2.2,1.6],[2.2,-1.6],[-2.2,-1.6],[3.2,0],[-3.2,0]]){
-    if(libre(est.x+dx,est.z+dz)){
-     est.x+=dx;est.z+=dz
-     if(est.g){est.g.position.x=est.x;est.g.position.z=est.z}
-     return
-    }
-   }
-   return
-  }
-  for(const rad of [2.4,3.4,4.5,5.5]){
-   for(let i=0;i<12;i++){
-    const a=i*Math.PI/6,nx=est.x+Math.cos(a)*rad,nz=est.z+Math.sin(a)*rad
-    if(libre(nx,nz)){
-     est.x=nx;est.z=nz
-     if(est.g){est.g.position.x=nx;est.g.position.z=nz}
-     return
-    }
-   }
-  }
+  // Colocar al islero a un costado limpio de la isla de surtidores (2.3 m perpendicular al eje).
+  const px=-(est.uz??0),pz=est.ux??1
+  est.x=(est.bombaX??est.x)+px*2.3
+  est.z=(est.bombaZ??est.z)+pz*2.3
+  if(est.g){est.g.position.x=est.x;est.g.position.z=est.z}
  }
 
  function estacionCercana(){

@@ -5,6 +5,7 @@ import {bloqueo} from './espacio.js'
 import {cierre,chocaCuerpo} from './calzadaCerrada.js'
 import {chocaPilar} from './apoyos.js'
 import {registrarChoqueConductor,actualizarReaccionesChoque} from './reaccionChoques.js'
+import {enPatioGasolinera} from './combustible.js'
 export function reaccionesChoque(dt,p,piso,ops){
  actualizarReaccionesChoque(dt,p,piso,{...ops,ubicarAuto,bloqueo,chocaPilar})
 }
@@ -27,6 +28,7 @@ function fijo(c,x,z,a,piso){
  for(const t of apoyos){
   const X=x+t*u,Z=z+t*v
   if(cerrada(c,X,Z))return 1
+  if(nivel>=0&&enPatioGasolinera(X,Z))continue
   const hit=bloqueo(X,Z,r,c,true,nivel,true)
   if(hit)return hit
   if(chocaPilar(X,Z,r,nivel))return 1
