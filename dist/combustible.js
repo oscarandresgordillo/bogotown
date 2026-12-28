@@ -206,15 +206,15 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   #tanqueHud.bajo{border-color:#fbbf2488}
   #tanqueHud.critico{border-color:#ef4444aa;animation:gasParpadeo .9s ease-in-out infinite}
   #tanqueHud .analog{display:inline-flex;align-items:center}
-  #tanqueHud .analog svg{width:70px;height:40px;display:block;overflow:visible}
-  #tanqueHud .analog .aguja{transform-origin:35px 34px;transition:transform .22s ease-out}
+  #tanqueHud .analog svg{width:104px;height:54px;display:block;overflow:visible}
+  #tanqueHud .analog .aguja{transform-origin:52px 46px;transition:transform .22s ease-out}
   #tanqueHud .digital{display:inline-flex;align-items:center;gap:6px}
-  #tanqueHud .digital svg{width:15px;height:15px;flex:0 0 15px;fill:var(--gas-color,#22c55e)}
-  #tanqueHud .digital .barra{width:50px;height:7px;border-radius:4px;background:#ffffff24;overflow:hidden}
+  #tanqueHud .digital svg{width:16px;height:16px;flex:0 0 16px;fill:var(--gas-color,#22c55e)}
+  #tanqueHud .digital .barra{width:54px;height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}
   #tanqueHud .digital .barra i{display:block;height:100%;border-radius:4px;background:var(--gas-color,#22c55e);transition:width .2s}
-  #tanqueHud .digital .pct{min-width:34px;text-align:right;font-size:12px;letter-spacing:0;color:#f8fafc}
+  #tanqueHud .digital .pct{min-width:36px;text-align:right;font-size:13px;font-weight:800;letter-spacing:0;color:#f8fafc}
   #tanqueHud.moderno .analog,#tanqueHud:not(.moderno) .digital{display:none}
-  #tanqueHud .motorOff{font-size:10px;padding:2px 5px;border-radius:6px;background:#ef444438;color:#fca5a5;letter-spacing:.04em}
+  #tanqueHud .motorOff{font-size:11px;font-weight:800;padding:3px 6px;border-radius:6px;background:#ef444444;color:#fecaca;letter-spacing:.06em}
   @keyframes gasParpadeo{0%,100%{opacity:1}50%{opacity:.55}}
   #btnTanquear{position:absolute;left:50%;bottom:calc(var(--bot) + 106px);transform:translateX(-50%);z-index:13;
    display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:#f59e0b;color:#1a1002;
@@ -272,14 +272,16 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   tanqueEl.hidden=true
   tanqueEl.innerHTML=`
    <span class="analog" aria-label="Combustible">
-    <svg viewBox="0 0 70 40" aria-hidden="true">
-     <path d="M 10 34 A 25 25 0 0 1 60 34" fill="none" stroke="#ffffff2e" stroke-width="3.4" stroke-linecap="round"/>
-     <path d="M 10 34 A 25 25 0 0 1 17.5 16.5" fill="none" stroke="#ef4444" stroke-width="3.6" stroke-linecap="round"/>
-     <line x1="35" y1="8.5" x2="35" y2="13.5" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round"/>
-     <text x="6" y="38.5" font-family="Arial,sans-serif" font-weight="900" font-size="9" fill="#f87171">E</text>
-     <text x="58" y="38.5" font-family="Arial,sans-serif" font-weight="900" font-size="9" fill="#e2e8f0">F</text>
-     <path d="M32 20h5v6h-5zm1 1v2h3v-2zm4 1h1.5v3.5a.8.8 0 0 0 1.6 0v-2.8l-1.1-1.1.7-.7 1.5 1.5v3.1a1.7 1.7 0 0 1-3.4 0V23H37z" fill="#cbd5e1" opacity=".85"/>
-     <g class="aguja"><line x1="35" y1="34" x2="35" y2="12.5" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/><circle cx="35" cy="34" r="3.2" fill="#f8fafc"/></g>
+    <svg viewBox="0 0 104 54" aria-hidden="true">
+     <path d="M 22 46 A 30 30 0 0 1 82 46" fill="none" stroke="#ffffff33" stroke-width="4" stroke-linecap="round"/>
+     <path d="M 22 46 A 30 30 0 0 1 30.8 24.8" fill="none" stroke="#ef4444" stroke-width="4.2" stroke-linecap="round"/>
+     <line x1="52" y1="13" x2="52" y2="19" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/>
+     <line x1="30.8" y1="24.8" x2="34.5" y2="28.5" stroke="#fca5a5" stroke-width="1.6" stroke-linecap="round"/>
+     <line x1="73.2" y1="24.8" x2="69.5" y2="28.5" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round"/>
+     <text x="6" y="49" font-family="system-ui,-apple-system,Arial,sans-serif" font-weight="800" font-size="13" fill="#f87171">E</text>
+     <text x="89" y="49" font-family="system-ui,-apple-system,Arial,sans-serif" font-weight="800" font-size="13" fill="#f8fafc">F</text>
+     <path d="M47 25h8v10h-8zm1.6 1.6v3.2h4.8v-3.2zm6.4 1.6h2v5.4a1.1 1.1 0 0 0 2.2 0v-4.2l-1.5-1.5.9-.9 2 2v4.6a2.3 2.3 0 0 1-4.6 0v-4h-1z" fill="#cbd5e1" opacity=".88"/>
+     <g class="aguja"><line x1="52" y1="46" x2="52" y2="18" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/><circle cx="52" cy="46" r="4" fill="#f8fafc"/></g>
     </svg>
    </span>
    <span class="digital">
