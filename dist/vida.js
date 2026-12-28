@@ -1121,14 +1121,17 @@ function poseReaccion(q){
  const duracion=golpe?.55-min(.16,r.fuerza*.009):.46
  const caida=r?.caida?paso((r.t-.12)/duracion)*(golpe?1-paso((r.t-7)/.93):1):0
  const sale=(q.conductor||q.guion)&&q.edad<.62?1-paso(q.edad/.62):0
+ const agachar=q.revisando&&!q.len&&!r?paso(((q.tRevisar||0)-.25)/.65):0
  q.caida=caida
- if(!sobresalto&&!caida&&!sale)return
- q.cadera.position.y-=.33*sale
+ if(!sobresalto&&!caida&&!sale&&!agachar)return
+ q.cadera.position.y-=.33*sale+.34*agachar
  mezclarGiro(q.cadera,.28,0,0,sale)
+ mezclarGiro(q.cadera,.32,0,0,agachar)
  mezclarGiro(q.cadera,-1.51+.32*apoyo,apoyo*.33*lado,.11*lado,caida)
  const piso=golpe ? .145+.105*apoyo : .25
  q.cadera.position.y+=(piso-q.cadera.position.y)*caida
- q.cabeza.rotateX(.29*sobresalto-.14*sale)
+ q.cabeza.rotateX(.29*sobresalto-.14*sale-.18*agachar)
+ if(agachar)q.cabeza.rotateY(sin((q.tRevisar||0)*1.4)*.24*agachar)
  mezclarGiro(q.cabeza,.21,.17,0,caida)
  for(let i=0;i<2;i++){
   const b=q.brazos[i],l=q.piernas[i]
@@ -1139,6 +1142,16 @@ function poseReaccion(q){
   mezclarGiro(l.muslo,-.71+i*.20,0,0,sale)
   mezclarGiro(l.tibia,1.24-i*.21,0,0,sale)
   mezclarGiro(l.pie,-.49,0,0,sale)
+  if(agachar){
+   // Agachado real en los huesos: rodillas flexionadas, pies apoyados y mirada al daño.
+   const gesto=i?sin((q.tRevisar||0)*1.8)*.08:0
+   mezclarGiro(b.h,i?-.78+gesto:-.58,b.k*.14,-b.k*.22,agachar)
+   ponerPose.setFromAxisAngle(b.eje,i?-.95:-.85)
+   b.c.quaternion.slerp(ponerPose,agachar)
+   mezclarGiro(l.muslo,-.82+i*.16,0,0,agachar)
+   mezclarGiro(l.tibia,1.42-i*.18,0,0,agachar)
+   mezclarGiro(l.pie,-.56,0,0,agachar)
+  }
   const libre=b.k===lado
   const doblar=golpe?(libre?.35:.08)+apoyo*(libre?.9:.58):0
   mezclarGiro(b.h,-.12+i*.43+.57*apoyo,0,-b.k*(.36+(golpe&&libre?.28:0)),caida)
@@ -1314,13 +1327,13 @@ export function bajarConductor(x,z,a,nivel=0,opciones=null){
  const tipo=[0,2,1,3].find(k=>clases.has(k))??0
  const revisar=opciones?.revisar||null
  if(revisar){
-  // Caminar desde la puerta hasta el frente del vehículo y quedar mirando los daños.
-  const fx=x+sin(a)*2.55-cos(a)*1.05,fz=z-cos(a)*2.55-sin(a)*1.05
+  // Caminar desde la puerta hasta el frente del vehículo y quedar agachado mirando los daños.
+  const fx=x+sin(a)*2.85-cos(a)*1.15,fz=z-cos(a)*2.85-sin(a)*1.15
   const d=hypot(fx-salida.x,fz-salida.z)
   const rumboCamino=d>.1?atan2(fx-salida.x,fz-salida.z):salida.rumbo
   const mirarAuto=atan2(x-fx,z-fz)
-  conductores.push({x:salida.x,z:salida.z,u:fx,v:fz,len:min(4.2,d),rumbo:rumboCamino,rumboFinal:mirarAuto,
-   conductor:true,revisando:true,tipo,modelo:clases.get(tipo)??personaDe(tipo,0),nivel,suelo:nivel,f:0,vel:1.55,edad:0,inicio:tiempo})
+  conductores.push({x:salida.x,z:salida.z,u:fx,v:fz,len:min(4.4,d),rumbo:rumboCamino,rumboFinal:mirarAuto,
+   conductor:true,revisando:true,tRevisar:0,tipo,modelo:clases.get(tipo)??personaDe(tipo,0),nivel,suelo:nivel,f:0,vel:1.35,edad:0,inicio:tiempo})
   return
  }
  conductores.push({...salida,conductor:true,tipo,modelo:clases.get(tipo)??personaDe(tipo,0),nivel,suelo:nivel,f:0,vel:2.22,edad:0,inicio:tiempo})
@@ -1328,7 +1341,10 @@ export function bajarConductor(x,z,a,nivel=0,opciones=null){
 function apartar(q,dt){
  if(!plantillas.has(plantillaDe(q))||q.reaccion)return
  q.edad+=dt
- if(!q.len)return
+ if(!q.len){
+  if(q.revisando)q.tRevisar=(q.tRevisar||0)+dt
+  return
+ }
  q.f=min(1,q.f+dt*q.vel/q.len*paso(q.edad/.66))
  if(q.f<1)return
  q.x=q.u;q.z=q.v;q.f=q.len=0

@@ -655,9 +655,9 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
      llenando.enTapa=dist<.55
     }else{
      llenando.enTapa=true
-     llenando.faseAnim+=dt*2.4
-     estacion.g.rotation.y=Math.atan2(auto.x-estacion.g.position.x,auto.z-estacion.g.position.z)
-     estacion.g.rotation.x=Math.sin(llenando.faseAnim)*.1
+     llenando.faseAnim+=dt*2.1
+     estacion.g.rotation.y=Math.atan2(auto.x-estacion.g.position.x,auto.z-estacion.g.position.z)+Math.sin(llenando.faseAnim)*.08
+     estacion.g.rotation.x=0
     }
    }else llenando.enTapa=true
 
