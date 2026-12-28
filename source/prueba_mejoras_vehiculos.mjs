@@ -94,8 +94,13 @@ limpiarReaccionChoque(autoAveriado)
 assert.equal(autoAveriado.reaccionChoque,null)
 
 // 4. Sistema de gasolina y gasolineras
-const {especificacionCombustible,asegurarCombustible,consumirCombustible,porcentajeCombustible,GASOLINERAS,MONTOS_TANQUEO}=await import('../dist/combustible.js')
-assert.ok(GASOLINERAS.length>=5,'deben existir gasolineras en la ciudad')
+const {especificacionCombustible,asegurarCombustible,consumirCombustible,porcentajeCombustible,esTableroModerno,GASOLINERAS,MONTOS_TANQUEO}=await import('../dist/combustible.js')
+assert.ok(GASOLINERAS.length>=40,'deben existir las gasolineras reales del mapa')
+assert.ok(GASOLINERAS.some(g=>g.marca==='Primax'&&Math.hypot(g.x-1165,g.z-909.8)<10),'debe incluir la Primax de Cra. 7 con Cl. 85')
+assert.equal(esTableroModerno({sport:true}),false,'Ferrari debe usar aguja E/F analógica')
+assert.equal(esTableroModerno({real:'logan2'}),false,'Logan debe usar aguja E/F analógica')
+assert.equal(esTableroModerno({real:'modely'}),true,'Tesla Model Y debe usar medidor digital %')
+assert.equal(esTableroModerno({real:'corollacross'}),true,'Corolla Cross debe usar medidor digital %')
 assert.deepEqual(MONTOS_TANQUEO,[10000,20000,30000,50000,70000,100000])
 const picanto={real:'picanto3',x:0,z:0,salud:100}
 const hilux={real:'hilux8',x:0,z:0,salud:100}

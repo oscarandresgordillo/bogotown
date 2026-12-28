@@ -1018,7 +1018,7 @@ addEventListener('keydown',e=>{
  }
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion&&!(e.repeat&&p.seat.real==='ambulancia'))pitar()
  if(e.code==='KeyO'&&p.seat&&!p.seat.avion)gasolina.alternarMotor(p.seat)
- if(e.code==='KeyG'&&abs(p.v)<1.2)gasolina.abrirCercana()
+ if(e.code==='KeyU'&&abs(p.v)<2.2)gasolina.abrirCercana()
  if(e.code==='KeyM')audio()
  if(e.code==='KeyK')camello.alternar()
  if(!pruebas)return

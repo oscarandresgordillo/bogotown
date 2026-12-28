@@ -1,5 +1,5 @@
 // Sistema de combustible, consumo por peso/motor/trancón y estaciones de servicio
-// con islero animado, apagado de motor, elección de monto ($10k-$100k o Full) y pago al final.
+// reales del mapa con islero animado, apagado de motor, elección de monto ($10k-$100k o Full) y pago al final.
 import {arsenal,pesos} from './arsenal.js'
 import {tr} from './idioma.js'
 import {doble,glifo} from './leyendas.js'
@@ -7,22 +7,100 @@ import {doble,glifo} from './leyendas.js'
 export const PRECIO_LITRO=4200 // ~$15.900 COP por galón en Bogotá
 export const MONTOS_TANQUEO=[10000,20000,30000,50000,70000,100000]
 const ESCALA_CONSUMO=22 // Escala jugable para percibir consumo sin agotar en segundos
-const DISTANCIA_BOMBA=18
-const DISTANCIA_FUGA=24
+const DISTANCIA_BOMBA=24
+const DISTANCIA_FUGA=30
 const COLOR_BOMBA=0xf59e0b
 
-// Estaciones de servicio reales/representativas en la ciudad (x, z en metros).
-export const GASOLINERAS=[
- {nombre:'Terpel Calle 93',marca:'Terpel',x:114.5,z:-138,persona:'obrero01'},
- {nombre:'Primax Unilago',marca:'Primax',x:118,z:1525,persona:'hombre04'},
- {nombre:'Terpel Calle 127',marca:'Terpel',x:280,z:-3470,persona:'hombre12'},
- {nombre:'Texaco Calle 63',marca:'Texaco',x:-636.2,z:3625.9,persona:'hombre17'},
- {nombre:'Primax Calle 13',marca:'Primax',x:-3399,z:7458,persona:'obrero01'},
- {nombre:'Terpel Chapinero',marca:'Terpel',x:402,z:3310,persona:'hombre05'},
- {nombre:'Primax Centro',marca:'Primax',x:1765,z:8890,persona:'hombre03'},
- {nombre:'Terpel Restrepo',marca:'Terpel',x:-110,z:11430,persona:'obrero01'},
- {nombre:'Primax Suba',marca:'Primax',x:-6290,z:-4710,persona:'hombre20'}
+// Estaciones de servicio reales modeladas en la ciudad (coordenadas exactas x, z en metros).
+const ZONAS={
+ 'carrera7':'Carrera 7',
+ 'carrera7-norte':'Carrera 7 Norte',
+ 'carrera9':'Carrera 9',
+ 'carrera15-norte':'Carrera 15',
+ 'carrera68':'Avenida 68',
+ 'calle100':'Calle 100',
+ 'calle116':'Calle 116',
+ 'calle26-centro':'Calle 26',
+ 'calle26-norte':'Avenida El Dorado',
+ 'autopista-norte-sur':'Autopista Norte',
+ 'autopista-sur-norte':'Autopista Norte'
+}
+const PERSONAL=['obrero01','hombre04','hombre12','hombre17','hombre05','hombre03','hombre20']
+const BASE_GASOLINERAS=[
+ // Carrera 7 (incluye Primax Cra. 7 con Cl. 85 junto a Bodytech y Texaco Cl. 69)
+ ['Primax','carrera7',1165,909.8],
+ ['Texaco','Calle 69 · Cra. 7',873.5,2688.2],
+ ['Biomax','carrera7-norte',1100.8,-3156.5],
+ ['Texaco','carrera7-norte',1261.8,-3371.7],
+ ['Texaco','carrera7-norte',238,-6434],
+ ['Primax','carrera7-norte',151.2,-6541.1],
+ ['Terpel','carrera7-norte',66.3,-6749.8],
+ ['Primax','carrera7-norte',-161.7,-7657.1],
+ ['Biomax','carrera7-norte',-567.5,-8325.2],
+ ['Texaco','carrera7-norte',-1383.7,-9354.7],
+ ['Terpel','carrera7-norte',-2093.6,-10188.5],
+ // Carrera 15 y Carrera 9
+ ['Terpel','carrera15-norte',-56.2,-1401.7],
+ ['Primax','carrera15-norte',32.4,-1898.1],
+ ['Biomax','carrera9',286.5,-1418.2],
+ ['Primax','carrera9',815.5,-3268.4],
+ ['Primax','carrera9',-206.3,-5236],
+ ['Primax','carrera9',-941.9,-6931.8],
+ ['Texaco','carrera9',-1385,-7850.1],
+ ['Primax','carrera9',-2317.9,-9580.6],
+ // Autopista Norte
+ ['Terpel','autopista-norte-sur',-909,-427.5],
+ ['Petrobras','autopista-sur-norte',-1042.8,-1283.6],
+ ['Primax','autopista-sur-norte',-1372.9,-2313.2],
+ ['Terpel','autopista-norte-sur',-1656.2,-2774.3],
+ ['Petrobras','autopista-norte-sur',-1765.1,-3120.5],
+ ['Biomax','autopista-norte-sur',-2022.1,-3900.3],
+ ['Primax','autopista-sur-norte',-2234.3,-5002],
+ ['Primax','autopista-sur-norte',-2221.3,-5073.4],
+ ['Primax','autopista-norte-sur',-3126.3,-7154.7],
+ ['Petrobras','autopista-sur-norte',-2933.1,-7170.9],
+ ['Primax','autopista-norte-sur',-3082.4,-7200.1],
+ ['Primax','autopista-sur-norte',-3363.3,-8458.7],
+ ['Primax','autopista-sur-norte',-3770.8,-9827],
+ ['Texaco','autopista-norte-sur',-4887.8,-12773.4],
+ ['Terpel','autopista-sur-norte',-5415.3,-14894.9],
+ // Calles 100, 116, 63, 26, 13 y Av. 68
+ ['Primax','calle100',-2525.9,-105.3],
+ ['Texaco','calle116',-304.4,-2296],
+ ['Petrobras','calle116',-3528.2,-945.2],
+ ['Texaco','Calle 63 · Cra. 24',-636.2,3625.9],
+ ['Texaco','calle26-centro',-503.8,6286.3],
+ ['Primax','calle26-centro',-111.2,6407.1],
+ ['Texaco','calle26-norte',-4956.3,4153.4],
+ ['Primax','calle26-norte',-5555.5,3799.6],
+ ['Primax','calle26-norte',-7776.8,2793],
+ ['Primax','Calle 13 · Cra. 58',-3399,7458],
+ ['Texaco','carrera68',-2728.7,85.1],
+ ['Texaco','carrera68',-3256.9,1708.4],
+ ['Terpel','carrera68',-3386,2124.9],
+ ['Terpel','carrera68',-4365.2,6781.8],
+ ['Petrobras','carrera68',-4393.5,6942],
+ // Sur de la ciudad (almacenesSurDatos.js)
+ ['Terpel','Avenida Caracas Sur',-720.6,7682],
+ ['Petrobras','Autopista Sur',-5815.8,12940.5],
+ ['Terpel','Avenida Boyacá Sur',-7217.8,13748.6],
+ ['Terpel','Bosa · Sur',-11463.1,11800]
 ]
+export const GASOLINERAS=BASE_GASOLINERAS.map(([marca,zona,x,z],i)=>({
+ nombre:`${marca} ${ZONAS[zona]||zona}`,
+ marca,x,z,
+ persona:PERSONAL[i%PERSONAL.length]
+}))
+
+// Modelos con tablero digital moderno (muestran porcentaje); el resto lleva aguja analógica E/F.
+const MODERNOS=new Set([
+ 'modely','dolphin','corollacross','mazda3','cx5','sportage4','tucson',
+ 'hb20','polo','hilux8','fortuner','prado150','ranger'
+])
+export function esTableroModerno(q){
+ if(!q||q.sport||q.ride||q.bus||q.tm)return false
+ return MODERNOS.has(q.real||q.modeloClave||'')
+}
 
 // Capacidad de tanque (L o kWh), peso (kg), consumo (L/100km) y ralentí (L/h) por modelo.
 const SPECS_POR_MODELO={
@@ -122,19 +200,32 @@ export function porcentajeCombustible(q){
 }
 
 export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,autos,alPagar}){
- // Estilos del indicador HUD junto al estado del motor y del panel de la gasolinera.
+ // Estilos del indicador de combustible (analógico E/F con aguja y digital % limpio),
+ // del botón contextual de gasolinera y del panel de tanqueo.
  const estilo=document.createElement('style')
- estilo.textContent=`#tanqueHud{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;
-  background:#0e1b20d4;border:1px solid #ffffff30;font-size:12px;font-weight:700;color:#f1f5f9;
-  font-variant-numeric:tabular-nums;pointer-events:none;vertical-align:middle}
+ estilo.textContent=`#tanqueHud{display:inline-flex;align-items:center;gap:7px;margin-top:4px;padding:4px 9px;border-radius:12px;
+  background:#0d181ee0;border:1px solid #ffffff30;font-size:12px;font-weight:700;letter-spacing:0;line-height:1;
+  color:#f1f5f9;font-variant-numeric:tabular-nums;pointer-events:none;vertical-align:middle;text-shadow:none}
   #tanqueHud[hidden]{display:none}
-  #tanqueHud svg{width:15px;height:15px;flex:0 0 15px;fill:currentColor}
-  #tanqueHud .barra{width:46px;height:6px;border-radius:4px;background:#ffffff24;overflow:hidden}
-  #tanqueHud .barra i{display:block;height:100%;border-radius:4px;background:var(--gas-color,#22c55e);transition:width .2s}
-  #tanqueHud.bajo{color:#fbbf24;border-color:#fbbf2470}
-  #tanqueHud.critico{color:#f87171;border-color:#ef444499;animation:gasParpadeo .9s ease-in-out infinite}
-  #tanqueHud .motorOff{font-size:10px;padding:1px 5px;border-radius:6px;background:#ef444438;color:#fca5a5;letter-spacing:.05em}
+  #tanqueHud.bajo{border-color:#fbbf2488}
+  #tanqueHud.critico{border-color:#ef4444aa;animation:gasParpadeo .9s ease-in-out infinite}
+  #tanqueHud .analog{display:inline-flex;align-items:center}
+  #tanqueHud .analog svg{width:70px;height:40px;display:block;overflow:visible}
+  #tanqueHud .analog .aguja{transform-origin:35px 34px;transition:transform .22s ease-out}
+  #tanqueHud .digital{display:inline-flex;align-items:center;gap:6px}
+  #tanqueHud .digital svg{width:15px;height:15px;flex:0 0 15px;fill:var(--gas-color,#22c55e)}
+  #tanqueHud .digital .barra{width:50px;height:7px;border-radius:4px;background:#ffffff24;overflow:hidden}
+  #tanqueHud .digital .barra i{display:block;height:100%;border-radius:4px;background:var(--gas-color,#22c55e);transition:width .2s}
+  #tanqueHud .digital .pct{min-width:34px;text-align:right;font-size:12px;letter-spacing:0;color:#f8fafc}
+  #tanqueHud.moderno .analog,#tanqueHud:not(.moderno) .digital{display:none}
+  #tanqueHud .motorOff{font-size:10px;padding:2px 5px;border-radius:6px;background:#ef444438;color:#fca5a5;letter-spacing:.04em}
   @keyframes gasParpadeo{0%,100%{opacity:1}50%{opacity:.55}}
+  #btnTanquear{position:absolute;left:50%;bottom:calc(var(--bot) + 106px);transform:translateX(-50%);z-index:13;
+   display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:#f59e0b;color:#1a1002;
+   font-size:14px;font-weight:800;box-shadow:0 6px 20px #0008;border:1px solid #fde68a;pointer-events:auto;cursor:pointer}
+  #btnTanquear[hidden]{display:none}
+  #btnTanquear kbd{background:#1a1002;color:#fde68a;padding:2px 7px;border-radius:6px;font:inherit;font-size:12px}
+  body.clean #btnTanquear{display:none}
   #gasolineraPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94vw);
    pointer-events:auto;background:#101920f2;border:2px solid #f59e0b;border-radius:18px;padding:16px 18px;
    box-shadow:0 10px 34px #000b;font-size:14px;color:#f8fafc;z-index:20}
@@ -155,19 +246,44 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   #gasolineraPanel button.op.pagar{background:#22c55e;color:#04200f;width:100%;font-size:15px;padding:11px}
   #gasolineraPanel button.op:disabled{background:#ffffff18;color:#ffffff66;cursor:default}
   #gasolineraPanel .progreso{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden;margin:8px 0}
-  #gasolineraPanel .progreso i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .12s}`
+  #gasolineraPanel .progreso i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .12s}
+  @media(pointer:coarse),(max-width:730px){#btnTanquear{bottom:calc(var(--bot) + 150px);font-size:13px}}`
  if(typeof document!=='undefined'&&document.head)document.head.appendChild(estilo)
 
- // Indicador en el HUD justo al lado de #estadoAuto (estado del motor).
- let tanqueEl=null,panelEl=null
+ // Indicador en el HUD junto a #estadoAuto: reloj E/F con aguja en autos clásicos y % limpio en modernos.
+ let tanqueEl=null,panelEl=null,btnTanquearEl=null
  if(typeof document!=='undefined'&&hud){
-  tanqueEl=document.createElement('span')
+  tanqueEl=document.createElement('div')
   tanqueEl.id='tanqueHud'
   tanqueEl.hidden=true
-  tanqueEl.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a1 1 0 0 1-1-1V5.4l1.3-1.3-1.4-1.4-3.2 3.2V19H5V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4h1a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-6l-2.3-2.3 1.4-1.4L22.4 8.6A2 2 0 0 1 23 10v6a3.5 3.5 0 0 1-7 0v-5h-1v8h2v2H3v-2h2V5h8v4a3 3 0 0 0 3 3h2ZM7 7v4h4V7H7Z"/></svg><span class="barra"><i></i></span><span class="pct">100%</span><span class="motorOff" hidden>OFF</span>'
+  tanqueEl.innerHTML=`
+   <span class="analog" aria-label="Combustible">
+    <svg viewBox="0 0 70 40" aria-hidden="true">
+     <path d="M 10 34 A 25 25 0 0 1 60 34" fill="none" stroke="#ffffff2e" stroke-width="3.4" stroke-linecap="round"/>
+     <path d="M 10 34 A 25 25 0 0 1 17.5 16.5" fill="none" stroke="#ef4444" stroke-width="3.6" stroke-linecap="round"/>
+     <line x1="35" y1="8.5" x2="35" y2="13.5" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round"/>
+     <text x="6" y="38.5" font-family="Arial,sans-serif" font-weight="900" font-size="9" fill="#f87171">E</text>
+     <text x="58" y="38.5" font-family="Arial,sans-serif" font-weight="900" font-size="9" fill="#e2e8f0">F</text>
+     <path d="M32 20h5v6h-5zm1 1v2h3v-2zm4 1h1.5v3.5a.8.8 0 0 0 1.6 0v-2.8l-1.1-1.1.7-.7 1.5 1.5v3.1a1.7 1.7 0 0 1-3.4 0V23H37z" fill="#cbd5e1" opacity=".85"/>
+     <g class="aguja"><line x1="35" y1="34" x2="35" y2="12.5" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/><circle cx="35" cy="34" r="3.2" fill="#f8fafc"/></g>
+    </svg>
+   </span>
+   <span class="digital">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a1 1 0 0 1-1-1V5.4l1.3-1.3-1.4-1.4-3.2 3.2V19H5V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4h1a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-6l-2.3-2.3 1.4-1.4L22.4 8.6A2 2 0 0 1 23 10v6a3.5 3.5 0 0 1-7 0v-5h-1v8h2v2H3v-2h2V5h8v4a3 3 0 0 0 3 3h2ZM7 7v4h4V7H7Z"/></svg>
+    <span class="barra"><i></i></span>
+    <span class="pct">100%</span>
+   </span>
+   <span class="motorOff" hidden>OFF</span>`
   const estadoAuto=hud.querySelector?.('#estadoAuto')
   if(estadoAuto?.parentElement)estadoAuto.insertAdjacentElement('afterend',tanqueEl)
   else hud.appendChild(tanqueEl)
+
+  btnTanquearEl=document.createElement('button')
+  btnTanquearEl.id='btnTanquear'
+  btnTanquearEl.type='button'
+  btnTanquearEl.hidden=true
+  btnTanquearEl.onclick=()=>{abrirCercana()}
+  hud.appendChild(btnTanquearEl)
 
   panelEl=document.createElement('div')
   panelEl.id='gasolineraPanel'
@@ -184,8 +300,8 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  })):[]
 
  let estacionActual=null
- let llenando=null // {estacion, auto, litrosObjetivo, litrosCargados, costoObjetivo, costoActual, sonoroT}
- let deuda=null // {estacion, auto, monto, litros}
+ let llenando=null
+ let deuda=null
  let avisoBajo=false,avisoVacio=false
 
  const panelObj={
@@ -208,6 +324,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   estacionActual=est
   pintarPanel()
   if(panelEl)panelEl.hidden=false
+  if(btnTanquearEl)btnTanquearEl.hidden=true
   gente?.abrir(panelObj)
   liberar?.()
  }
@@ -339,14 +456,23 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   if(pct==null){tanqueEl.hidden=true;return}
   tanqueEl.hidden=false
   const r=Math.round(pct)
+  const moderno=esTableroModerno(q)
+  tanqueEl.classList.toggle('moderno',moderno)
   const color=r<18?'#ef4444':r<40?'#f59e0b':'#22c55e'
   tanqueEl.style.setProperty('--gas-color',color)
   tanqueEl.classList.toggle('bajo',r>=18&&r<40)
   tanqueEl.classList.toggle('critico',r<18)
-  const bar=tanqueEl.querySelector('.barra i')
-  if(bar)bar.style.width=r+'%'
-  const lbl=tanqueEl.querySelector('.pct')
-  if(lbl)lbl.textContent=r+'%'
+  if(moderno){
+   const bar=tanqueEl.querySelector('.digital .barra i')
+   if(bar)bar.style.width=r+'%'
+   const lbl=tanqueEl.querySelector('.digital .pct')
+   if(lbl)lbl.textContent=r+'%'
+  }else{
+   // Aguja analógica de -68° (E / vacío) a +68° (F / lleno).
+   const ang=-68+(pct/100)*136
+   const aguja=tanqueEl.querySelector('.analog .aguja')
+   if(aguja)aguja.style.transform=`rotate(${ang.toFixed(1)}deg)`
+  }
   const off=tanqueEl.querySelector('.motorOff')
   if(off)off.hidden=!q.motorApagado
  }
@@ -372,6 +498,13 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   return null
  }
 
+ function abrirCercana(){
+  const est=estacionCercana()
+  if(!est)return false
+  abrir(est)
+  return true
+ }
+
  function actualizar(dt,gas){
   const q=p.seat
   // 1. Consumo de combustible mientras se maneja
@@ -389,10 +522,21 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   }else{avisoBajo=avisoVacio=false}
   actualizarHud(q)
 
-  // 2. Animación del islero y avance del llenado
+  // 2. Botón contextual visible al detenerse en una gasolinera dentro del vehículo
+  if(btnTanquearEl){
+   const est=q&&!especificacionCombustible(q)?.exento&&Math.abs(p.v||0)<2.2&&panelEl?.hidden?estacionCercana():null
+   if(est){
+    btnTanquearEl.hidden=false
+    const texto=deuda?tr('Pagar tanqueo'):tr('Tanquear')
+    const html=`<kbd>U</kbd> <span>${texto} · ${est.nombre}</span>`
+    if(btnTanquearEl.dataset.lbl!==html){btnTanquearEl.dataset.lbl=html;btnTanquearEl.innerHTML=html}
+   }else btnTanquearEl.hidden=true
+  }
+
+  // 3. Animación del islero y avance del llenado
   if(llenando){
    const {estacion,auto}=llenando
-   const tasa=Math.max(4.5,llenando.litrosObjetivo/3.2) // ~3.2 s de llenado
+   const tasa=Math.max(4.5,llenando.litrosObjetivo/3.2)
    const paso=Math.min(llenando.litrosObjetivo-llenando.litrosCargados,tasa*dt)
    llenando.litrosCargados+=paso
    auto.combustible=Math.min(auto.tanque,auto.combustible+paso)
@@ -420,7 +564,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
    }
   }
 
-  // 3. Control de fuga sin pagar: si se aleja con deuda pendiente, suben 2 estrellas de policía.
+  // 4. Control de fuga sin pagar: si se aleja con deuda pendiente, suben 2 estrellas de policía.
   if(deuda){
    const d=Math.hypot(p.x-deuda.estacion.x,p.z-deuda.estacion.z)
    if(d>DISTANCIA_FUGA){
@@ -434,12 +578,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
  return {
   actualizar,
   alternarMotor,
-  abrirCercana(){
-   const est=estacionCercana()
-   if(!est)return false
-   abrir(est)
-   return true
-  },
+  abrirCercana,
   estacionCercana,
   enDeuda:()=>!!deuda,
   mini(map,pos,scale,puntoMini){if(!puntoMini)return;for(const q of isleros)if(Math.hypot(q.x-pos.x,q.z-pos.z)<700)puntoMini(map,pos,q.x,q.z,scale,'#f59e0b')},

@@ -833,6 +833,8 @@ export default {
  "Combustible bajo · busca una gasolinera":"Low fuel · find a gas station",
  "¡Sin gasolina! El motor se apagó":"Out of gas! The engine shut off",
  "Tanqueo listo ({valor}) · acércate al islero para pagar":"Refueling complete ({valor}) · go to the attendant to pay",
+ "Tanquear":"Refuel",
+ "Pagar tanqueo":"Pay for fuel",
  "Gasolinera":"Gas station",
  "¡Te fuiste sin pagar la gasolina! La policía te busca":"You drove off without paying for gas! Police are after you",
 }
