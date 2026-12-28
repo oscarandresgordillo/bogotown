@@ -4,6 +4,10 @@ import {cars,traffic,ubicarAuto} from './cars.js'
 import {bloqueo} from './espacio.js'
 import {cierre,chocaCuerpo} from './calzadaCerrada.js'
 import {chocaPilar} from './apoyos.js'
+import {registrarChoqueConductor,actualizarReaccionesChoque} from './reaccionChoques.js'
+export function reaccionesChoque(dt,p,piso,ops){
+ actualizarReaccionesChoque(dt,p,piso,{...ops,ubicarAuto,bloqueo,chocaPilar})
+}
 const {sin,cos,abs,min,max,hypot,exp}=Math
 const listas=[cars,traffic],rodando=new Set(),plan=new Map()
 // Semidimensiones en metros. En dos ruedas cuentan el manubrio y los
@@ -82,8 +86,10 @@ function probar(c,x,z,a,piso,vel,conductor,origen){
  }
  return 0
 }
-function aplicar(){
+function aplicar(origen=null){
  let fuerza=0
+ const multiples=plan.size>=2
+ const ox=origen?.x,oz=origen?.z
  for(const [q,d] of plan){
   const previo=(q.vxGolpe||0)*d.nx+(q.vzGolpe||0)*d.nz
   fuerza=max(fuerza,d.fuerza-previo)
@@ -93,6 +99,7 @@ function aplicar(){
   q.vzGolpe=(q.vzGolpe||0)+d.nz*impulso
   ubicarAuto(q,d.x,d.z,q.a)
   rodando.add(q)
+  registrarChoqueConductor(q,{fuerza:d.fuerza,multiples,origenX:ox??d.x-d.nx*2,origenZ:oz??d.z-d.nz*2})
  }
  return fuerza
 }
@@ -228,7 +235,7 @@ export function conducir(p,x,z,a,piso,dt){
   return hit
  }
  if(plan.size){
-  const fuerza=aplicar()
+  const fuerza=aplicar(c)
   p.impacto=max(p.impacto||0,fuerza)
   // Un solo intercambio de impulso al primer contacto. Al seguir acelerando
   // hay resistencia al empuje, sin anular la velocidad en cada subpaso.

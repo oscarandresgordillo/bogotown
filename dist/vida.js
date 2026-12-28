@@ -1303,14 +1303,26 @@ function salidaConductor(x,z,a,nivel){
  }
  return salida
 }
-export function bajarConductor(x,z,a,nivel=0){
+export function bajarConductor(x,z,a,nivel=0,opciones=null){
  const salida=salidaConductor(x,z,a,nivel)
  if(!salida)return
- if(conductores.length===(mobile?1:2)){
+ const tope=mobile?2:5
+ while(conductores.length>=tope){
   const anterior=conductores.shift()
   if(anterior.g)retirar(anterior)
  }
  const tipo=[0,2,1,3].find(k=>clases.has(k))??0
+ const revisar=opciones?.revisar||null
+ if(revisar){
+  // Caminar desde la puerta hasta el frente del vehículo y quedar mirando los daños.
+  const fx=x+sin(a)*2.55-cos(a)*1.05,fz=z-cos(a)*2.55-sin(a)*1.05
+  const d=hypot(fx-salida.x,fz-salida.z)
+  const rumboCamino=d>.1?atan2(fx-salida.x,fz-salida.z):salida.rumbo
+  const mirarAuto=atan2(x-fx,z-fz)
+  conductores.push({x:salida.x,z:salida.z,u:fx,v:fz,len:min(4.2,d),rumbo:rumboCamino,rumboFinal:mirarAuto,
+   conductor:true,revisando:true,tipo,modelo:clases.get(tipo)??personaDe(tipo,0),nivel,suelo:nivel,f:0,vel:1.55,edad:0,inicio:tiempo})
+  return
+ }
  conductores.push({...salida,conductor:true,tipo,modelo:clases.get(tipo)??personaDe(tipo,0),nivel,suelo:nivel,f:0,vel:2.22,edad:0,inicio:tiempo})
 }
 function apartar(q,dt){
@@ -1320,6 +1332,7 @@ function apartar(q,dt){
  q.f=min(1,q.f+dt*q.vel/q.len*paso(q.edad/.66))
  if(q.f<1)return
  q.x=q.u;q.z=q.v;q.f=q.len=0
+ if(q.rumboFinal!==undefined)q.rumbo=q.rumboFinal
  if(!q.g)return
  q.action.stop()
  q.clip=plantillas.get(plantillaDe(q)).ciclos.Idle

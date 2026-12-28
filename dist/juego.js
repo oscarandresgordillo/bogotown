@@ -64,6 +64,9 @@ import {personajes,puntoMini} from './personajes.js'
 import {armeria} from './armeria.js'
 import {ropero,personaDe} from './ropero.js'
 import {radioColombia,tieneRadio} from './radio.js'
+import {crearFichaVehiculo} from './fichaVehiculo.js'
+import {reaccionesChoque} from './choques.js'
+import {crearSistemaCombustible} from './combustible.js'
 import {ropa} from './ropa.js'
 import {casas,llegadaCasa,puertaVisita} from './casas.js'
 import {salud} from './salud.js'
@@ -601,6 +604,8 @@ const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:paradas
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
+const fichaVehiculo=crearFichaVehiculo({raiz:$('#hud')})
+const gasolina=crearSistemaCombustible({hud:$('#hud'),p,say,gente,liberar:()=>raton?.soltar(),ley,ruidos,autos:traffic,alPagar:()=>ruidos.compra()})
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
 const enEncargo=()=>mision.activa||camello.activo
@@ -905,10 +910,12 @@ function use(){
  soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor)
  if(msg){say(tr(msg));return}
  ruidos.puerta(anterior||p.seat,!anterior)
+ if(p.seat)fichaVehiculo.mostrar(p.seat)
+ else fichaVehiculo.ocultar()
  if(robo)ley.crimen('robo')
  if(anterior){
   piso.bajar(anterior)
-  if(!anterior.avion&&!anterior.ride&&!anterior.tm&&!anterior.bus){ultimoAuto=anterior;hogar.estacionar(anterior)}
+  if(!anterior.avion&&!anterior.ride&&!anterior.tm&&!anterior.bus){ultimoAuto=p.ultimoAuto=anterior;hogar.estacionar(anterior)}
  }
  jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
 }
@@ -1010,6 +1017,8 @@ addEventListener('keydown',e=>{
   }
  }
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion&&!(e.repeat&&p.seat.real==='ambulancia'))pitar()
+ if(e.code==='KeyO'&&p.seat&&!p.seat.avion)gasolina.alternarMotor(p.seat)
+ if(e.code==='KeyG'&&abs(p.v)<1.2)gasolina.abrirCercana()
  if(e.code==='KeyM')audio()
  if(e.code==='KeyK')camello.alternar()
  if(!pruebas)return
@@ -1140,7 +1149,7 @@ function mini(){
  map.restore()
  etiquetasMini=nombresMini(map,tramosMini,p,scale,rumboMini)
  const encargo=enEncargo()
- if(!encargo){tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale)}
+ if(!encargo){tienda.mini(map,p,scale);mecanica.mini(map,p,scale);gasolina.mini(map,p,scale,puntoMini);vestuario.mini(map,p,scale);hogar.mini(map,p,scale)}
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
  camello.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
@@ -1332,8 +1341,9 @@ function tick(now){
    scene.userData.vidaCentro?.(dt)
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
+   reaccionesChoque(dt,p,piso,{bajarConductor,pitar:(q,pos)=>ruidos.pito(q,pos)})
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();gasolina.actualizar(dt,f);if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion
