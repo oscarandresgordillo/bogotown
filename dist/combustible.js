@@ -246,16 +246,27 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   #gasolineraPanel button.op:disabled{background:#ffffff18;color:#ffffff66;cursor:default}
   #gasolineraPanel .progreso{height:10px;border-radius:6px;background:#ffffff1c;overflow:hidden;margin:8px 0}
   #gasolineraPanel .progreso i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .18s}
-  #gasolineraPanel .surtidor-lcd{background:#09110d;border:2px solid #2b3a33;border-radius:12px;padding:12px 14px;margin:8px 0;
-   box-shadow:inset 0 0 18px #000c;font-family:"Courier New",ui-monospace,monospace;font-variant-numeric:tabular-nums}
-  #gasolineraPanel .surtidor-lcd .fila-lcd{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px dashed #1f3329}
-  #gasolineraPanel .surtidor-lcd .fila-lcd:last-of-type{border-bottom:0}
-  #gasolineraPanel .surtidor-lcd .etq{font-size:11px;letter-spacing:.12em;color:#86efac;opacity:.85}
-  #gasolineraPanel .surtidor-lcd .dig{font-size:22px;font-weight:900;color:#4ade80;text-shadow:0 0 8px #22c55e80}
-  #gasolineraPanel .surtidor-lcd .dig.valor{color:#fbbf24;text-shadow:0 0 8px #f59e0b80}
-  #gasolineraPanel .flujo-gas{height:6px;border-radius:4px;margin-top:8px;background:repeating-linear-gradient(90deg,#f59e0b 0 14px,#22c55e 14px 28px);
-   background-size:28px 100%;animation:flujoGas .55s linear infinite}
-  @keyframes flujoGas{from{background-position:0 0}to{background-position:28px 0}}
+  #pantallaSurtidor{position:absolute;left:var(--mx);top:50%;transform:translateY(-50%);z-index:15;width:236px;
+   background:rgba(16,20,24,.76);border:2px solid var(--sur-marca,#e11d48);border-radius:14px;padding:10px;
+   box-shadow:0 8px 26px #0008;backdrop-filter:blur(7px);pointer-events:none;color:#f8fafc}
+  #pantallaSurtidor[hidden]{display:none}
+  #pantallaSurtidor .sur-top{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;margin:-10px -10px 8px;
+   border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--sur-marca,#e11d48) 84%,#000);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  #pantallaSurtidor .sur-marco{background:rgba(14,18,22,.88);border:2px solid #2d3740;border-radius:9px;padding:8px}
+  #pantallaSurtidor .sur-lcd{background:rgba(232,243,252,.92);border-radius:6px;padding:7px 8px;color:#0f172a;
+   font-family:"Courier New",ui-monospace,monospace;font-variant-numeric:tabular-nums;box-shadow:inset 0 1px 6px #0004}
+  #pantallaSurtidor .sur-fila{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px}
+  #pantallaSurtidor .sur-fila:last-child{margin-bottom:0}
+  #pantallaSurtidor .sur-etq{font-family:Arial,sans-serif;font-size:10px;font-weight:700;color:#334155;letter-spacing:.04em}
+  #pantallaSurtidor .sur-num{background:#1d74d8;color:#f0f9ff;padding:2px 7px;border-radius:4px;font-size:16px;font-weight:900;
+   min-width:96px;text-align:right;box-shadow:inset 0 1px 3px #0005}
+  #pantallaSurtidor .sur-num.precio{font-size:12px;min-width:70px;background:#2563eb}
+  #pantallaSurtidor .sur-teclas{display:flex;gap:6px;margin-top:7px}
+  #pantallaSurtidor .sur-teclas span{flex:1;height:14px;border-radius:3px;font-family:Arial,sans-serif;font-size:8px;font-weight:800;
+   display:grid;place-items:center;color:#111;letter-spacing:.04em}
+  #pantallaSurtidor .sur-estado{font-size:11px;color:#cbd5e1;margin-top:7px;text-align:center}
+  #pantallaSurtidor .sur-prog{height:5px;border-radius:4px;background:#ffffff24;overflow:hidden;margin-top:6px}
+  #pantallaSurtidor .sur-prog i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .18s}
   #cobroGasolina{position:absolute;top:calc(var(--top) + 64px);left:50%;transform:translateX(-50%);z-index:16;
    display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:#0e1b20eb;
    border:2px solid #f59e0b;box-shadow:0 8px 26px #000a;color:#f8fafc;pointer-events:auto;max-width:min(520px,94vw)}
@@ -264,11 +275,11 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   #cobroGasolina .cg-titulo{font-size:14px;font-weight:800;color:#fcd34d}
   #cobroGasolina .cg-sub{font-size:11px;color:#cbd5e1}
   #cobroGasolina button{padding:8px 14px;border-radius:12px;background:#22c55e;color:#04200f;font-weight:800;font-size:13px;white-space:nowrap}
-  @media(pointer:coarse),(max-width:730px){#btnTanquear{bottom:calc(var(--bot) + 150px);font-size:13px}#cobroGasolina{top:calc(var(--top) + 102px)}}`
+  @media(pointer:coarse),(max-width:730px){#btnTanquear{bottom:calc(var(--bot) + 150px);font-size:13px}#cobroGasolina{top:calc(var(--top) + 102px)}#pantallaSurtidor{width:196px}}`
  if(typeof document!=='undefined'&&document.head)document.head.appendChild(estilo)
 
  // Indicador en el HUD junto a #estadoAuto: reloj E/F con aguja en autos clásicos y % limpio en modernos.
- let tanqueEl=null,panelEl=null,btnTanquearEl=null,cobroEl=null
+ let tanqueEl=null,panelEl=null,btnTanquearEl=null,cobroEl=null,surtidorEl=null
  if(typeof document!=='undefined'&&hud){
   tanqueEl=document.createElement('div')
   tanqueEl.id='tanqueHud'
@@ -303,6 +314,11 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
   btnTanquearEl.hidden=true
   btnTanquearEl.onclick=()=>{abrirCercana()}
   hud.appendChild(btnTanquearEl)
+
+  surtidorEl=document.createElement('div')
+  surtidorEl.id='pantallaSurtidor'
+  surtidorEl.hidden=true
+  hud.appendChild(surtidorEl)
 
   cobroEl=document.createElement('div')
   cobroEl.id='cobroGasolina'
@@ -471,8 +487,34 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
    enTapa:!qCam,
    tiempoCam:0
   }
-  pintarPanel()
+  // Cerrar la ventana central para dejar visible la animación 3D del islero y mostrar la pantalla del surtidor a la izquierda.
+  cerrar()
+  pintarSurtidor()
   return true
+ }
+
+ const COLOR_MARCA={Terpel:'#dc2626',Primax:'#ea580c',Texaco:'#b91c1c',Petrobras:'#15803d',Biomax:'#0284c7'}
+ function pintarSurtidor(){
+  if(!surtidorEl)return
+  if(!llenando){surtidorEl.hidden=true;return}
+  const {estacion,litrosCargados,litrosObjetivo,costoActual,enTapa}=llenando
+  const color=COLOR_MARCA[estacion?.marca]||'#e11d48'
+  const gal=(litrosCargados/3.78541).toFixed(2)
+  const prog=Math.min(100,Math.round((litrosCargados/Math.max(.01,litrosObjetivo))*100))
+  surtidorEl.style.setProperty('--sur-marca',color)
+  surtidorEl.hidden=false
+  surtidorEl.innerHTML=`
+   <div class="sur-top"><span>${estacion?.marca||'SURTIDOR'}</span><span>${prog}%</span></div>
+   <div class="sur-marco">
+    <div class="sur-lcd">
+     <div class="sur-fila"><span class="sur-etq">${tr('VALOR A PAGAR')}</span><span class="sur-num">${pesos(Math.round(costoActual))}</span></div>
+     <div class="sur-fila"><span class="sur-etq">${tr('GALONES')}</span><span class="sur-num">${gal}</span></div>
+     <div class="sur-fila"><span class="sur-etq">${tr('LITROS')}</span><span class="sur-num precio">${litrosCargados.toFixed(1)} L</span></div>
+    </div>
+    <div class="sur-teclas"><span style="background:#ef4444;color:#fff">CORR</span><span style="background:#facc15">EXTRA</span><span style="background:#22c55e;color:#fff">DIESEL</span></div>
+   </div>
+   <div class="sur-estado">${enTapa?tr('El islero está llenando el tanque…'):tr('El islero camina hacia la tapa del tanque…')}</div>
+   <div class="sur-prog"><i style="width:${prog}%"></i></div>`
  }
 
  function pintarCobro(){
@@ -680,7 +722,7 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
 
   // 2. Botón contextual visible al detenerse en una gasolinera dentro del vehículo
   if(btnTanquearEl){
-   const est=!deuda&&q&&!especificacionCombustible(q)?.exento&&Math.abs(p.v||0)<2.2&&panelEl?.hidden?estacionCercana():null
+   const est=!deuda&&!llenando&&q&&!especificacionCombustible(q)?.exento&&Math.abs(p.v||0)<2.2&&panelEl?.hidden?estacionCercana():null
    if(est){
     btnTanquearEl.hidden=false
     const html=`<kbd>U</kbd> <span>${tr('Tanquear')} · ${est.nombre}</span>`
@@ -714,14 +756,15 @@ export function crearSistemaCombustible({hud,p,say,gente,liberar,ley,ruidos,auto
     llenando.sonoroT-=dt
     if(llenando.sonoroT<=0){ruidos?.repostar?.(false,progreso);llenando.sonoroT=.26}
    }
-   if(!panelEl?.hidden)pintarPanel()
+   pintarSurtidor()
    if(llenando.litrosCargados>=llenando.litrosObjetivo-.01){
     ruidos?.repostar?.(true)
     deuda={estacion,auto,monto:llenando.costoObjetivo,litros:llenando.litrosObjetivo}
     const cam=llenando.qCam
     llenando=null
+    pintarSurtidor()
     iniciarRetorno(estacion,cam)
-    // Cerrar el modal bloqueante y mostrar barra flotante de cobro para que el jugador pueda pagar o arrancar y escaparse.
+    // Mostrar barra flotante de cobro para que el jugador pueda pagar o arrancar y escaparse.
     cerrar()
     pintarCobro()
    }
